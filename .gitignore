@@ -1,0 +1,11 @@
+dist/
+build/
+__pycache__/
+*.log
+*.zip
+# Toolchain (llvm-mingw), decompressed locally
+tools/llvm-mingw/
+# Images or data taken from a game: never versioned
+*.pak
+*.pka
+*.dds
