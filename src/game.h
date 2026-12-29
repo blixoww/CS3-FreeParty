@@ -60,7 +60,10 @@ bool SyncAllowed();
 // or repair the ones on the map, their scripts would work on the menu's copies.
 bool MenuShowsActors();  // the game's own condition before it creates the party's models
 
-uint16_t FieldLeader();       // character id the player controls, 0xFFFF if no map
+uint16_t FieldLeader();
+
+// Runs `fn` while the game believes nobody is in reserve.
+void WithoutReserve(const std::function<void()>& fn);       // character id the player controls, 0xFFFF if no map
 uint16_t ControlledCharId();  // same, read from the controlled model
 
 // Kind of the running map event (rules::IsScene), 0xFFFF when there is none.

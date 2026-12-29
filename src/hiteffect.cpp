@@ -1,5 +1,6 @@
 #include "hiteffect.h"
 
+#include <cmath>
 #include <cstring>
 
 #include "enemies.h"
@@ -77,6 +78,50 @@ void Update() {
       if (auto* effect = At<uint8_t*>(a, kActorEffects + (id - kActorFirstEffect) * sizeof(void*)))
         if (Dress(effect) == Result::kDressed) Log("field attack of %s: %s blow ready", e->name, id == kHitEffectId ? "normal" : "charged");
   }
+}
+
+bool AimAt(const float* from, float yaw, const float* to, float& angle, float& distance) {
+  constexpr float kPi = 3.14159265f, kReach = 8.0f, kCone = kPi / 3;  // the blow reaches about 7
+  const float x = to[0] - from[0], z = to[2] - from[2];
+  distance = std::sqrt(x * x + z * z);
+  if (!(distance > 0.1f && distance < kReach) || std::fabs(to[1] - from[1]) > 3.0f) return false;
+  angle = std::atan2(x, z);  // yaw 0 looks along +z (0x1400FEF50)
+  return std::fabs(std::remainder(angle - yaw, 2 * kPi)) <= kCone;
+}
+
+void FaceTarget() {
+  using namespace game::detail;
+  constexpr uint16_t kShooters[] = {28, 34, 37, 39};  // shot=True in tools/make_enemies.py
+  constexpr uint16_t kAttacking = 0x66;
+  constexpr uint8_t kMonster = 2;
+  static uint8_t* s_last = nullptr;  // attack already dealt with
+  const auto actors = game::FieldActors();
+  const uint16_t id = game::ControlledCharId();
+  uint8_t* me = nullptr;
+  for (auto* a : actors)
+    if (*reinterpret_cast<uint16_t*>(a + kActorCharId) == id && a[kActorKind] == 1) me = a;
+  bool shooter = false;
+  for (auto s : kShooters) shooter |= s == id;
+  if (!me || !shooter || game::InBattle() || !Readable(me + kActorPosition, 0x24) || !Readable(me + kActorState, 2) ||
+      !Readable(me + kActorAngles2, 0x2C) || At<uint16_t>(me, kActorState) != kAttacking) {
+    s_last = nullptr;
+    return;
+  }
+  if (s_last == me) return;
+  s_last = me;
+  float best = 1e9f, turn = 0.0f;
+  for (auto* a : actors) {
+    float angle, distance;
+    if (a[kActorKind] != kMonster || !Readable(a + kActorPosition, 12) || (a[kActorHidden] & 0x41) || (a[kActorGone] & 2) ||
+        !AimAt(&At<float>(me, kActorPosition), At<float>(me, kActorAngles2 + 4), &At<float>(a, kActorPosition), angle, distance) ||
+        distance >= best)
+      continue;
+    best = distance;
+    turn = angle;
+  }
+  if (best > 1e8f) return;
+  for (uint32_t o : {kActorAngles, kActorAngles2, kActorAngles3}) At<float>(me, o + 4) = turn;
+  Log("field attack of %u: turned to a monster %.1f away", id, best);
 }
 
 }  // namespace hiteffect

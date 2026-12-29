@@ -220,6 +220,15 @@ bool MenuShowsActors() {
   return false;
 }
 
+void WithoutReserve(const std::function<void()>& fn) {
+  if (!Obj()) return fn();
+  DynArrayU16* arr = Array(kOffReserve);
+  const uint32_t count = arr->count;
+  arr->count = 0;
+  fn();
+  if (!arr->count) arr->count = count;
+}
+
 uint16_t FieldLeader() {
   auto* field = static_cast<uint8_t*>(FieldObject());
   return field ? *reinterpret_cast<uint16_t*>(field + kFieldLeaderId) : 0xFFFF;

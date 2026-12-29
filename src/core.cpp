@@ -269,39 +269,54 @@ void Heartbeat() {
   g_tickCount = 0;
 }
 
+uint16_t g_savedLeader = 0xFFFF;  // who the player controlled before the story took over
+bool g_mapDuringScene = false;    // a map started since: the scene may go on there
+
+// Who must have control if the game is about to give it to `leader`: 0xFFFF outside scenes.
+uint16_t StoryLeader(uint16_t leader) {
+  const auto& story = g_snap.gameParty;
+  if (g_savedLeader == 0xFFFF || !g_snap.mineActive || story.empty()) return 0xFFFF;
+  return std::find(story.begin(), story.end(), leader) != story.end() ? leader : story[0];
+}
+
 // Scenes: if the controlled character is not one the story expects, control goes to the story's
 // leader for the scene and comes back afterwards (never during a battle: some are fought in the
 // middle of a scene). The player's own actions (jump, chest...) keep control, and so does a mount:
 // a chest opens for the character standing next to it, and stayed shut when control went away.
 void FollowScenes() {
   static uint16_t s_kind = rules::kNone;
-  static uint16_t s_savedLeader = 0xFFFF;
   if (!g_snap.inGame) {
     s_kind = rules::kNone;
-    s_savedLeader = 0xFFFF;
+    g_savedLeader = 0xFFFF;
     return;
   }
   if (game::InBattle()) return;
+  static DWORD s_backAt = 0;  // when to give control back, once the event is over
   const uint16_t kind = game::EventKind();
-  if (kind == s_kind) return;
-  s_kind = kind;  // may change without a pause: some switches start a scene
-  if (kind != rules::kNone) {
-    const uint16_t leader = game::FieldLeader();
-    const auto& story = g_snap.gameParty;
-    const std::string function = game::EventFunction();
-    const bool scene = rules::IsScene(kind, function.c_str());
-    Log("map event, kind %u, %s%s", kind, function.c_str(), scene ? "" : " (player's action, control kept)");
-    if (scene && g_snap.mineActive && s_savedLeader == 0xFFFF && !story.empty() && leader != 0xFFFF &&
-        game::ControlledCharId() < rules::kMaxCharId &&
-        std::find(story.begin(), story.end(), leader) == story.end() && hook::ChangeLeader(story[0])) {
-      s_savedLeader = leader;
-      Log("scene: control goes from %u to the story's leader %u", leader, story[0]);
+  if (kind != s_kind) {
+    s_kind = kind;  // may change without a pause: some switches start a scene
+    if (kind != rules::kNone) {
+      const uint16_t leader = game::FieldLeader();
+      const auto& story = g_snap.gameParty;
+      const std::string function = game::EventFunction();
+      const bool scene = rules::IsScene(kind, function.c_str());
+      Log("map event, kind %u, %s%s", kind, function.c_str(), scene ? "" : " (player's action, control kept)");
+      if (scene && g_snap.mineActive && g_savedLeader == 0xFFFF && !story.empty() && leader != 0xFFFF &&
+          game::ControlledCharId() < rules::kMaxCharId && std::find(story.begin(), story.end(), leader) == story.end()) {
+        g_savedLeader = leader;  // first: the leader hook then lets a member in reserve have control
+        g_mapDuringScene = false;
+        if (hook::ChangeLeader(story[0])) Log("scene: control goes from %u to the story's leader %u", leader, game::FieldLeader());
+        else g_savedLeader = 0xFFFF;
+      }
+    } else {
+      s_backAt = GetTickCount() + (g_mapDuringScene ? 400 : 0);
     }
-  } else if (s_savedLeader != 0xFFFF) {
+  }
+  if (kind == rules::kNone && g_savedLeader != 0xFFFF && Due(s_backAt)) {
+    const uint16_t back = g_savedLeader;
+    g_savedLeader = 0xFFFF;
     const game::Party now = game::ReadParty();
-    if (std::find(now.begin(), now.end(), s_savedLeader) != now.end() && hook::ChangeLeader(s_savedLeader))
-      Log("scene over: control back to %u", s_savedLeader);
-    s_savedLeader = 0xFFFF;
+    if (std::find(now.begin(), now.end(), back) != now.end() && hook::ChangeLeader(back)) Log("scene over: control back to %u", back);
   }
 }
 
@@ -348,6 +363,7 @@ void BeforeMap() {
   for (int i = 0; i < 20 && !lock.owns_lock(); ++i) Sleep(5), (void)lock.try_lock();  // the window reads it
   if (!lock.owns_lock()) return Log("map start: busy, characters to keep unchanged");
   g_enemyTables = tables;
+  g_mapDuringScene = true;
   UpdatePreload();
 }
 
@@ -369,7 +385,9 @@ void Tick() {
       if (enemies::Find(id)) game::OpenQuartzSlots(id);
   if (g_actorsPending && g_snap.inGame && !game::InBattle()) UpdateActors();
   hook::RepairEnemyActors();
+  hook::FlyEnemies(g_savedLeader != 0xFFFF);
   hiteffect::Update();
+  hiteffect::FaceTarget();
   portraits::UseIcons();
 
   Heartbeat();
@@ -498,6 +516,7 @@ DWORD WINAPI BootThread(LPVOID) {
     if (enemiesOn) portraits::Start();
     else Log("enemy animations unavailable: enemies turned off");
     hook::InstallCloseHook(&OnGameClosing);
+    hook::InstallLeaderHook(&StoryLeader);
     if (g_cfg.gameDebugLog) hook::InstallGameDebugLog();
     std::lock_guard<std::mutex> lock(g_mu);
     g_snap.actorHook = hooked;

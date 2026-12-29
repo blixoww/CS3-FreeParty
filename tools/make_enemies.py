@@ -139,7 +139,8 @@ ENEMIES = [
    C(2454, "AniBtlCraft01", "Dark Howl", "Grondement sombre", 0x10, 0, 7, [P(170), (KO, 20, 0, 0)], 50, "A black gale that swallows everything around.", "Une bourrasque noire qui engloutit les alentours.", 200, 15),
    C(2902, "AniBtlCraft02", "Piercing Yell", "Fil tranché", 0x0B, 0, 1, [up(STR), up(SPD), (HP, 15, 0, 0)], 30, "The battle cry of the Bardias school.", "Le cri de guerre de l'école Bardias.")]),
  E(39, "Campanella", "chr032", gid=106, donor=2, stats=5, field=2, anims=("chr018", "chr010"), height=0.98,
-   effects=[fx(130, "atk032_0"), fx(131, "atk032_1")], hit=Hit(880, 1380, eff(131, 3, "NODE_R_ARM", (0.0, -0.02, 0.0)), shot=True),
+   effects=[fx(130, "atk032_0"), fx(131, "atk032_1")], hit=Hit(880, 1380, eff(131, 3, "NODE_R_ARM", (0.0, -0.02, 0.0)), shot=True,
+   field=eff(131, 12, "", (0.0, 0.2, 1.0))),
    weapon=(1332, 560, 0x0C, 4.0, 3, "Fool's Bell", "Clochette du Bouffon", "The Fool's favorite prop.", "L'accessoire favori du Bouffon."),
    female=0, kit=(409, 509, 3207), crafts=[
    C(2653, "AniBtlCraft00", "Seven Spheres", "Les Sept Sphères", 0x0C, 4, 8, [M(150), (VANISH, 30, 2, 0)], 50, "Seven dancing spheres, and some may vanish.", "Sept sphères dansantes… et parfois l'on disparaît.", 100, 10),

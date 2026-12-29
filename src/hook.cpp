@@ -66,6 +66,27 @@ void* StartMapHook(void* field) {
   return g_startMap(field);
 }
 
+using SetLeaderFn = bool (*)(void* field, int how, uint16_t id);
+SetLeaderFn g_setLeader = nullptr;
+uint16_t (*g_story)(uint16_t leader) = nullptr;
+constexpr uint16_t kNobody = 0xFFFF;
+
+bool SetLeaderHook(void* field, int how, uint16_t id) {
+  constexpr int kOnlyId = 3, kByScript = 4;
+  if (!g_story || how == kOnlyId || g_story(id) == kNobody) return g_setLeader(field, how, id);
+  bool changed = false;
+  game::WithoutReserve([&] {
+    changed = g_setLeader(field, how, id);
+    // A new map in the middle of a scene gives control to the first active member.
+    const uint16_t now = game::FieldLeader(), want = g_story(now);
+    const auto actors = game::FieldActors();
+    if (want == now || std::none_of(actors.begin(), actors.end(), [&](uint8_t* a) { return IdOf(a) == want; })) return;
+    changed |= g_setLeader(field, kByScript, want);
+    Log("scene: the game chose %u, control goes to the story's leader %u", now, game::FieldLeader());
+  });
+  return changed;
+}
+
 using CloseGameFn = int (*)(void* game);
 CloseGameFn g_closeGame = nullptr;
 void (*g_closing)() = nullptr;
@@ -140,6 +161,15 @@ bool InstallMapStartHook(void (*before)()) {
     g_startMap = reinterpret_cast<StartMapFn>(
         patch::InstallHook(addr::kStartMap, kPrologue, reinterpret_cast<void*>(&StartMapHook), "map start hook"));
   return g_startMap != nullptr;
+}
+
+bool InstallLeaderHook(uint16_t (*story)(uint16_t leader)) {
+  static const uint8_t kPrologue[14] = {0x40, 0x53, 0x55, 0x41, 0x54, 0x41, 0x57, 0x48, 0x81, 0xEC, 0xF8, 0x00, 0x00, 0x00};
+  g_story = story;
+  if (!g_setLeader)
+    g_setLeader = reinterpret_cast<SetLeaderFn>(
+        patch::InstallHook(addr::kSetLeader, kPrologue, reinterpret_cast<void*>(&SetLeaderHook), "leader hook"));
+  return g_setLeader != nullptr;
 }
 
 bool InstallCloseHook(void (*closing)()) {
@@ -240,6 +270,23 @@ void RepairEnemyActors() {
     now.push_back(s);
   }
   s_seen = std::move(now);
+}
+
+void FlyEnemies(bool scene) {
+  constexpr size_t kRegister = 20;  // FLY in tools/enemy_anim.py
+  if (!g_sync || SyncRunning() || game::MenuShowsActors() || game::InBattle()) return;
+  for (auto* a : game::FieldActors()) {
+    const auto* e = enemies::Find(IdOf(a));
+    if (!e || strcmp(e->script, "chr032") || a[kActorKind] != 1 || HasBattleClips(a) != 1) continue;
+    auto* script = *reinterpret_cast<uint8_t**>(a + kActorScript);
+    if (!script || !Readable(script + kScriptRegisters, 32 * 4)) continue;
+    uint32_t& fly = reinterpret_cast<uint32_t*>(script + kScriptRegisters)[kRegister];
+    const uint32_t want = !scene;
+    if (fly == want) continue;
+    fly = want;
+    if (want) reinterpret_cast<void (*)(void*, const char*, bool)>(addr::kRunFunction)(a, "AniFly", true);
+    Log("%s %s", e->name, want ? "floats" : "stays on the ground for the scene");
+  }
 }
 
 bool ChangeLeader(uint16_t id) {

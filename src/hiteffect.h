@@ -15,4 +15,11 @@ Result Dress(uint8_t* effect);
 // Every tick: the enemies' effects that have just been loaded.
 void Update();
 
+// Every tick: a shooter who starts an attack on the map turns to the nearest monster in front of
+// them, because the flash and the blow both leave straight ahead.
+void FaceTarget();
+
+// Angle to turn to, from `from` (3 floats) facing `yaw`, to reach `to`; false if too far, or not in front.
+bool AimAt(const float* from, float yaw, const float* to, float& angle, float& distance);
+
 }  // namespace hiteffect

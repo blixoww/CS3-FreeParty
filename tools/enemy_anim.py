@@ -15,6 +15,10 @@ def playing(clip): return [0x1C, (0x7A, 2, ME, clip), 1]
 # (src/hiteffect.cpp) : eclat invisible, taille fixe, et la seconde frappe comme une attaque chargee.
 HIT, HIT_CHARGED = 157, 158
 HIT_EFFECTS = [(HIT, "battle/Atk951_0.eff"), (HIT_CHARGED, "battle/ATK951_0.eff")]
+# Campanella flotte dans ses clips de combat, jamais dans ceux d'exploration. Le registre 20 (libre : les
+# scripts du jeu s'arretent a 11) vaut 1 quand le mod dit que c'est le joueur (src/hook.cpp, FlyEnemies) ;
+# dans une scene de l'histoire il reste a 0 et la mise en scene garde ses poses au sol.
+FLYING, FLY = {"chr032"}, 20
 def squat(bit): return [0x1C, (0xB4,), 0, bit, 0x0A, 1]
 
 # Clips qu'un membre possede et que les fonctions ci-dessous (ou celles du jeu) jouent.
@@ -37,8 +41,9 @@ LEVEL = {"": [("BTL_LEVELUP", 0, 0.0, None), ("BTL_LEVELUPa", 1, 0.2, 0)],
 
 class Hit:
     """Attaque normale : clip, instants (ms) de l'effet et du coup, effet (operandes apres le personnage)."""
-    def __init__(s, effect_at, hit_at, effect, clip="BTL_ATTACK", start=-1.0, speed=2.0, shot=False):
+    def __init__(s, effect_at, hit_at, effect, clip="BTL_ATTACK", start=-1.0, speed=2.0, shot=False, field=None):
         s.effect_at, s.hit_at, s.effect, s.clip, s.start, s.speed, s.shot = effect_at, hit_at, effect, clip, start, speed, shot
+        s.field = field   # effet sur le terrain, s'il differe
 
 
 def build(e, have, voices):
@@ -49,11 +54,13 @@ def build(e, have, voices):
         if name in have: over.add(name)
         x.fn(name); return True
     h, y = e.hit, e.height
+    fly = e.script in FLYING
     attack = voices.get("AniBtlAttack", [])
+    def hover(blend): x.ins(0x80, blend); x.clip("BTL_WAIT", 1); x.clip_end(); x.ret()
     def reset(*regs):
         for r in regs: x.work(r, 0)
-    def strike(slot):
-        i, *a = h.effect
+    def strike(slot, effect=None):
+        i, *a = effect or h.effect
         flags, bone, px, py, pz, rx, ry, rz, size = a
         x.ins(0x32, 0x0C, ME, i, ME, flags, bone, px, py, pz, rx, ry, rz, size, size, size, slot)
     def place():
@@ -96,9 +103,17 @@ def build(e, have, voices):
             if state == 2: x.ins(0xAD, 2, 0.1)
             x.clip(prefix + clip); x.wait(250); reset(*more); x.ins(0x80, 0.5); x.call("AniWait_org"); x.ret()
             x.label(prefix + clip)
-    x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "repos"); x.call("ShowEquip"); brake("BTL_")
-    x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
+    if fly:
+        x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "range"); x.call("ShowEquip"); x.jump("vol")
+        x.label("range"); x.unless(work_is(FLY, 1), "repos"); x.call("EraseEquip")
+        x.label("vol"); reset(6, 7); hover(0.4)
+    else:
+        x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "repos"); x.call("ShowEquip"); brake("BTL_")
+        x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
     x.label("repos"); x.call("EraseEquip"); brake("", 7); reset(6, 7); x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
+
+    if fly:   # lancee par le mod quand il met le registre : quitte le sol sans attendre un deplacement
+        new("AniFly"); x.unless(playing("WAIT"), "fin"); x.clip("BTL_WAIT", 1, 0, 0.6); x.label("fin"); x.ret()
 
     # --- deplacements
     # Course et sprint : sa propre foulee, jouee plus ou moins vite. Celle d'un autre personnage se
@@ -107,13 +122,22 @@ def build(e, have, voices):
         if not new(name, override): return
         x.call("SpringOff"); x.work(7, 1); x.ins(0x80, 0.2)
         x.unless(IN_BATTLE_STANCE, "libre")
-        x.call("ShowEquip"); x.unless(playing("BTL_MOVE"), "arme"); x.jump("suite")
+        x.call("ShowEquip"); x.label("vol"); x.unless(playing("BTL_MOVE"), "arme"); x.jump("suite")
         x.label("arme"); x.clip("BTL_MOVE", 1); x.jump("suite")
-        x.label("libre"); x.unless(playing("RUN"), "main"); x.jump("suite")
+        x.label("libre")
+        if fly: x.unless(work_is(FLY, 1), "sol"); x.jump("vol"); x.label("sol")
+        x.unless(playing("RUN"), "main"); x.jump("suite")
         x.label("main"); x.clip("RUN", 1)
         x.label("suite"); x.speed(speed); x.work(6, state); x.clip_end(); x.ret()
     gait("AniRun", 1, 1.2, True); gait("AniDash", 2, 1.55, False)
-    new("AniWalk", True); reset(6); x.ins(0x80, 0.2); x.call("AniWalk_org"); x.ret()
+    new("AniWalk", True)
+    if fly:
+        x.unless(IN_BATTLE_STANCE, "range"); x.call("ShowEquip"); x.jump("vol")
+        x.label("range"); x.unless(work_is(FLY, 1), "sol")
+        x.label("vol"); x.call("SpringOff"); reset(6); x.unless(playing("BTL_MOVE"), "lance"); x.jump("suite")
+        x.label("lance"); x.ins(0x80, 0.3); x.clip("BTL_MOVE", 1)
+        x.label("suite"); x.speed(0.8); x.clip_end(); x.ret(); x.label("sol")
+    reset(6); x.ins(0x80, 0.2); x.call("AniWalk_org"); x.ret()
     if new("AniBack"):
         x.ins(0x80, 0.2); x.clip("WALK", 1, 0, -2.0, -1 / 30, -1 / 30, -1 / 30, mid=1)
         x.wait(166); reset(6, 7); x.clip_end(); x.ret()
@@ -128,6 +152,7 @@ def build(e, have, voices):
     if new("AniLand"):
         x.ins(0x80, 0.05); x.clip("LAND"); x.clip_end(); reset(7, 6); x.ins(0x38, ME, 0, 0, "AniWait"); x.ret()
     if new("AniIdle"):
+        if fly: x.unless(work_is(FLY, 1), "sol"); hover(0.4); x.label("sol")
         x.work(7, 0); x.ins(0xAE, "DefaultFace", OWN); x.ins(0x80, 0.2); x.clip("IDLE"); x.clip_end()
         x.call("DefaultFace"); x.clip("WAIT", 1, 1, 0.2, -1 / 30, -1 / 30, 0.0); x.ret()
     if new("AniDamage"):
@@ -153,8 +178,8 @@ def build(e, have, voices):
         if not h.shot and not dash: x.ins(0x40, ME, 0xFE00, 0.0, 0.0, 0.7, 6.0, 0, 0)
         x.voice(*attack[:3])
         if h.effect_at: x.wait(h.effect_at / speed)
-        if h.shot: x.ins(0x32, 0x17, ME, 2, 8.0)
-        strike(3); x.sound(4020); x.ins(0x36, 0x0A, 0.0, 0.1, 1.0, 30, 100, 30, 0, 0, 0)
+        if h.shot: x.ins(0x32, 0x17, ME, 3, 8.0)   # hauteur de la cible ; oublie des qu'un effet part
+        strike(3, h.field); x.sound(4020); x.ins(0x36, 0x0A, 0.0, 0.1, 1.0, 30, 100, 30, 0, 0, 0)
         if h.hit_at > h.effect_at: x.wait((h.hit_at - h.effect_at) / speed)
         blow(dash); x.wait(200); x.ins(0x41, ME, 1)
         x.ins(0xAD, 1, 1); x.wait(300); x.ins(0xAD, 0, 1); x.call("BtlDefaultFace"); x.clip_end()
@@ -162,12 +187,14 @@ def build(e, have, voices):
     if new("AniFieldAttack"): swing(h.speed, False)
     if new("AniFieldAttack2"): swing(h.speed * 1.15, False)
     if new("AniAssaultAttack"): swing(h.speed * 1.2, True)
+    away = ("BTL_WAIT", 1, 0, 0.3) if fly else ("DISARM",)   # range son arme : pose d'un autre, au sol
     if new("AniFieldAttackEnd"):
-        x.work(6, 0); x.ins(0xAE, "AniFieldAttackEnd_endHook", OWN); x.clip("DISARM"); x.wait(500); x.ins(0xAD, 0, 1)
-        x.ins(0x35, 1, ME, 16); x.sound(30006, 0.4); x.wait(700); x.call("EraseEquip"); x.clip_end()
-        x.clip("WAIT", 1, 0, 0.2); x.ret()
+        x.work(6, 0); x.ins(0xAE, "AniFieldAttackEnd_endHook", OWN); x.clip(*away); x.wait(500); x.ins(0xAD, 0, 1)
+        x.ins(0x35, 1, ME, 16); x.sound(30006, 0.4); x.wait(700); x.call("EraseEquip")
+        if not fly: x.clip_end(); x.clip("WAIT", 1, 0, 0.2)
+        x.ret()
     if new("AniFieldAttackEndShort"):
-        x.ins(0xAE, "AniFieldAttackEnd_endHook", OWN); x.work(6, 0); x.ins(0x35, 1, ME, 16); x.clip("DISARM"); x.speed(1.5)
+        x.ins(0xAE, "AniFieldAttackEnd_endHook", OWN); x.work(6, 0); x.ins(0x35, 1, ME, 16); x.clip(*away); x.speed(1.0 if fly else 1.5)
         x.sound(30006, 0.4); x.wait(500); x.call("EraseEquip"); x.call("DefaultFace"); x.ret()
     if new("AniFieldAttackEnd_endHook"): x.call("EraseEquip"); x.call("DefaultFace"); x.ins(0x35, 1, ME, 16); x.ret()
     if new("AniFieldChange"): reset(7, 6); x.voice(*attack[:3]); x.ret()

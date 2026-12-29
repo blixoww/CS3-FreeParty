@@ -63,6 +63,10 @@ constexpr uint32_t kFieldHeld = 0x5AE22;       // u8
 // --- actor ---
 constexpr uint32_t kActorCharId = 0x7D8;  // u16
 constexpr uint32_t kActorKind = 0x7DC;    // u8, 1 = created for the party
+constexpr uint32_t kActorScript = 0xA50;      // its script's state; numbered registers (u32[32]) at kScriptRegisters
+constexpr uint32_t kScriptRegisters = 0x34;   // written by the script instruction 0x0A (0x1403EED60)
+constexpr uint32_t kActorAngles = 0x374, kActorAngles2 = 0x1FE0, kActorAngles3 = 0x2000;  // 3 floats each, set together (0x1402511C0)
+constexpr uint32_t kActorHidden = 0x7E8, kActorGone = 0x7EC;  // not a target if & 0x41, if & 2 (0x1402BB600)
 constexpr uint32_t kActorClips = 0x820;      // loaded animations: node { next, -, clip }, clip + 0x40 = name
 constexpr uint32_t kActorAttached = 0x828;   // u32: models attached to it (weapon...)
 constexpr uint32_t kActorEffects = 0x940;    // effects loaded by its script, by number from kActorFirstEffect

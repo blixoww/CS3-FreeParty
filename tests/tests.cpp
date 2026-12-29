@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <set>
 #include <string>
@@ -28,6 +29,16 @@ static void Rules() {
   CHECK(!rules::Consistent({0, 1, 2, 3, 4}, {}));
   CHECK(!rules::Consistent({}, {}));
   CHECK(rules::SameSet({1, 2}, {2, 1}) && !rules::SameSet({1, 2}, {1, 3}));
+}
+
+static void Aim() {
+  const float me[3] = {1, 0, 1}, ahead[3] = {1, 0, 5}, side[3] = {3, 0, 3}, behind[3] = {1, 0, -3}, remote[3] = {1, 0, 12};
+  float angle, distance;
+  CHECK(hiteffect::AimAt(me, 0, ahead, angle, distance) && std::fabs(angle) < 1e-4f && std::fabs(distance - 4) < 1e-4f);
+  CHECK(hiteffect::AimAt(me, 0, side, angle, distance) && std::fabs(angle - 0.785398f) < 1e-4f);
+  CHECK(!hiteffect::AimAt(me, 0, behind, angle, distance) && hiteffect::AimAt(me, 3.1f, behind, angle, distance));
+  CHECK(hiteffect::AimAt(me, -3.1f, behind, angle, distance));  // across the turn of the angle
+  CHECK(!hiteffect::AimAt(me, 0, remote, angle, distance));
 }
 
 static void Scenes() {
@@ -191,6 +202,7 @@ int main(int argc, char** argv) {
   Enemies(argc > 1 ? argv[1] : nullptr, argc > 2 ? argv[2] : nullptr);
   Rules();
   Scenes();
+  Aim();
   Characters();
   Ini();
   Hook();

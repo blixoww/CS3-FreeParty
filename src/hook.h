@@ -32,6 +32,15 @@ bool SyncRunning();
 // False when there is no map (title screen, loading...).
 bool RefreshFieldActors();
 
+// Asked for a member in reserve, the game gives control to the first active one instead. During a
+// scene it must be the story's leader all the same. `story(leader)`: who must have control if
+// `leader` is about to, 0xFFFF outside scenes.
+bool InstallLeaderHook(uint16_t (*story)(uint16_t leader));
+
+// Campanella floats in battle poses only: tells their script (register 20) to use these on the map
+// too while the player has them, and not when `scene`. Every tick, game thread.
+void FlyEnemies(bool scene);
+
 // The game often hung when closing, mod or not: it closes its global lock, then waits for it while
 // destroying the models. `closing` is called first; no tick must touch the game afterwards.
 bool InstallCloseHook(void (*closing)());

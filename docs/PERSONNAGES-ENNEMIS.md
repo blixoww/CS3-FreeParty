@@ -141,6 +141,12 @@ peut-être. Les 12 places libres (28 à 39) étant prises, il faudra aussi déci
   maintenant vers sa propre pose après 0,25 s de freinage, en 0,5 s. Même chose en garde. Au premier essai
   ce fondu n'avait pas lieu : `AniWait` et `AniWalk` rejoignaient la fonction d'origine par `04`, qui efface
   la durée du fondu. Elles l'appellent maintenant (`02`), et `check_scripts.py` refuse l'ancien enchaînement.
+- Campanella flotte en permanence quand il s'agit du personnage du joueur : seuls ses clips de combat
+  flottent, ils remplacent donc attente, marche et course (registre 20, `FlyEnemies`). Dans les scènes de
+  l'histoire, ses poses au sol sont gardées.
+- Tireurs (Siegfried, McBurn, Ennea, Campanella) : l'attaque de terrain tourne vers le monstre le plus proche,
+  à moins de 8 m et 60° (`FaceTarget`). L'éclat de Campanella partait dans l'axe de la main : il est placé
+  devant le corps, comme le coup.
 
 Vérifié hors du jeu seulement ; à essayer : un déplacement en combat, un coup sur un monstre, une caisse,
 un coffre, une borne de soin, un arrêt de course.

@@ -65,6 +65,22 @@ Tous les hommes partagent les animations `C_CHRX00_*`, toutes les femmes `C_CHRX
 script sont deux champs séparés dans `t_name`. Un modèle sans animations de combat peut donc
 recevoir le script d'un autre personnage. **Pas encore essayé en jeu.**
 
+### Qui a la main
+
+`0x1402B9CB0` (F, façon, id) fait tous les changements de personnage contrôlé. Si l'id demandé est dans la
+réserve (`G+0x34E230`), il prend **à la place** le premier membre actif qui n'est pas un simple suiveur : avec
+Rean en réserve, une scène montrait le premier de la formation. Pendant une scène, le mod vide la réserve le
+temps de l'appel. Une carte chargée en pleine scène remet l'événement à `0xFFFF` un instant : le mod attend
+0,4 s avant de rendre la main.
+
+### Effets lancés par un script (`32 0C`)
+
+Drapeaux : 1 suit la position, 2 suit l'orientation, 4 et 8 les prennent seulement au départ ; sans os, ce
+sont celles du corps. `32 17 (perso, emplacement, portée)` ne règle que la **hauteur** du tir, pour le prochain
+effet s'il est dans cet emplacement ; tout effet créé l'annule (`0x1403DD246`).
+
+Registres d'un script (`0A`) : `[acteur+0xA50] + 0x34`, 32 fois u32 ; le jeu s'arrête au 11, le mod prend le 20.
+
 ### Fermeture du jeu (bug du jeu, pas du mod)
 
 `0x1406C5AE0` ferme le verrou global `G+0x28` (`0x1406C5B27`), puis détruit la carte et les effets ; chaque
