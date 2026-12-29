@@ -1,0 +1,77 @@
+#pragma once
+// Shared by game.cpp and kits.cpp (the code behind game.h): the game object and the layout of
+// its data. The rest of the mod only uses game.h. Found by reading the exe: docs/NOTES-RE.fr.md.
+#include <cstddef>
+#include <cstdint>
+
+#include "addresses.h"
+#include "rules.h"
+
+namespace game {
+namespace detail {
+
+// --- game object G ---
+constexpr uint32_t kOffField = 0x1CE8;      // field ("map") object F
+constexpr uint32_t kOffMode = 0x368C;       // u32: 0x2 event, 0x10 menu, 0x80 battle or event, 0x1000 no actor sync
+constexpr uint32_t kOffIcons = 0x4030;      // texture of the second sheet of small icons (faces, equipment)
+constexpr uint32_t kOffTextures = 0x4648;   // textures loaded by name
+constexpr uint32_t kOffParty = 0x34E220;    // DynArray of u16
+constexpr uint32_t kOffReserve = 0x34E230;  // DynArray of u16: members not fighting
+constexpr uint32_t kOffInventory = 0x356628;
+constexpr uint32_t kOffBag = 0x356630;
+constexpr uint32_t kOffStats = 0x3566F0;    // per character, kStatsStride
+constexpr uint32_t kStatsStride = 0x5C;     // +0 HP, +4 max HP (u32); +8 EP, +A max, +C CP, +E max; +34 EXP; +38 level
+constexpr uint32_t kOffEquip = 0x3596F0;    // per character 10 u16: weapon, armor, boots, accessories...
+constexpr uint32_t kEquipStride = 0x14;
+constexpr uint32_t kOffCrafts = 0x359AB0;   // per character DynArray of u16 (0x10 bytes)
+constexpr uint32_t kOffOrb = 0x35AAD0;      // per character 9 u16: master, sub-master, 7 quartz
+constexpr uint32_t kOffSlotLevels = 0x35A3B0;  // same layout: 0 closed, 1 open
+constexpr uint32_t kOffChatter = 0x374180;     // table of the lines said in passing (t_active)
+constexpr uint32_t kOrbStride = 0x12;
+constexpr uint32_t kOffFlags = 0x35C4F8;    // per character u32
+constexpr uint32_t kFlagJoined = 0x20000000;    // the story made them join at least once
+constexpr uint32_t kFlagFollower = 0x01000000;  // in the party but only follows (not controllable)
+
+// --- field object F ---
+constexpr uint32_t kFieldActorCount = 0xDD0;  // u32
+constexpr uint32_t kFieldActorList = 0xDD8;   // actor*[]
+constexpr uint32_t kFieldPlayer = 0x39F48;    // actor the player controls
+constexpr uint32_t kFieldCamera = 0x39F50;    // actor next to it (camera target)
+constexpr uint32_t kFieldLeaderId = 0x5A6A0;  // u16
+constexpr uint32_t kFieldEventKind = 0x5A6C8; // u16, kind of the running map event, 0xFFFF = none
+constexpr uint32_t kFieldBattle = 0x5A778;    // battle object: exists as long as the map does
+constexpr uint32_t kBattleState = 0xC;        // u32 in it: 0 = no battle, 1 to 11 = its phases
+// Screens showing 3D characters of their own. While one does, "me" in an animation script is the
+// screen's copy of the character, not the one on the map (0x1403C8590).
+struct ScreenActors {
+  uint32_t object, offset, none;  // F + object -> screen; none = value at `offset` when it shows nobody
+};
+constexpr ScreenActors kScreens[] = {{0x5A720, 0x4C, 0xFFFFFFFF}, {0x5A740, 0xEE0, 0xFFFFFFFF}, {0x5A748, 0x50, 0}};
+constexpr uint32_t kFieldEnd = 0x5AF00;
+
+// --- actor ---
+constexpr uint32_t kActorCharId = 0x7D8;  // u16
+constexpr uint32_t kActorKind = 0x7DC;    // u8, 1 = created for the party
+constexpr uint32_t kActorClips = 0x820;      // loaded animations: node { next, -, clip }, clip + 0x40 = name
+constexpr uint32_t kActorAttached = 0x828;   // u32: models attached to it (weapon...)
+constexpr uint32_t kMaxActors = 0x400;
+
+constexpr uint16_t kEmptySlot = 9999;
+constexpr uint16_t kMaxCharId = rules::kMaxCharId;
+
+// The game frees `data` only when `notOwned` is 0 (seen in 0x140139750, 0x140328240).
+struct DynArrayU16 {
+  uint32_t count;
+  uint32_t notOwned;
+  uint16_t* data;
+};
+static_assert(sizeof(DynArrayU16) == 0x10, "64-bit layout");
+
+inline uint8_t* Obj() { return *reinterpret_cast<uint8_t**>(addr::kGameObjectPtr); }
+
+// True if the memory is committed and readable: one byte of each page is read through
+// ReadProcessMemory on our own process, which fails cleanly instead of raising an exception.
+bool Readable(const void* p, size_t n);
+
+}  // namespace detail
+}  // namespace game

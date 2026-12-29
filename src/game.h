@@ -1,0 +1,94 @@
+#pragma once
+// Direct access to the game's data (ed8_3_PC.exe): party, field, actors, starter kits.
+// Every function here must run on the game's main thread (see core.cpp).
+// Code addresses: addresses.h; data layouts: game_internal.h and docs/NOTES-RE.fr.md.
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "rules.h"
+
+namespace game {
+
+using rules::Party;
+using rules::kMaxParty;
+
+// === game.cpp: version, party, field and actors ============================================
+
+// Checks that the running exe is the one the addresses were taken from.
+bool CheckVersion(std::string* why);
+
+// False before the game object exists (very early boot).
+bool Ready();
+
+Party ReadParty();
+Party ReadReserve();
+
+// Replaces the party (and reserve list), see rules.h for what a valid party is. The ids are
+// copied into buffers owned by the mod and flagged so that the game never frees them. A player
+// party is sanitized and its reserve forced consistent; a party that came from the game
+// (fromGame) is put back as-is.
+void WriteParty(const Party& party, const Party& reserve, bool fromGame);
+
+// "Only follows" flag of the first members: a guest the story left as a follower could not be
+// played. Cleared for `party`; RestoreFollowers puts the story's flags back.
+void ClearFollowers(const Party& party);
+void RestoreFollowers();
+void ForgetFollowers();
+
+// Runs `fn` while the party array temporarily also contains `extras`, then puts the exact
+// previous array back. Used around the game's actor sync so that extra characters get a model.
+void WithPartyExtended(const Party& extras, const std::function<void()>& fn);
+// Runs `fn` while the party array only contains `kept`.
+void WithPartyOnly(const Party& kept, const std::function<void()>& fn);
+
+// Number of active members (first 4) with no model on the current map, -1 without a map.
+int MissingFieldActors(const Party& party);
+int PartyActorCount();  // models created for the party, -1 without a map
+
+// The field ("map") object, or null when there is none / it is not readable.
+void* FieldObject();
+
+// All the models of the map.
+std::vector<uint8_t*> FieldActors();
+
+bool InBattle();
+bool SyncAllowed();
+
+// A menu is showing 3D characters of its own (camp, formation, costumes): not the moment to create
+// or repair the ones on the map, their scripts would work on the menu's copies.
+bool MenuShowsActors();  // the game's own condition before it creates the party's models
+
+uint16_t FieldLeader();       // character id the player controls, 0xFFFF if no map
+uint16_t ControlledCharId();  // same, read from the controlled model
+
+// Kind of the running map event (rules::IsScene), 0xFFFF when there is none.
+uint16_t EventKind();
+
+// === kits.cpp: what the mod gives (docs/EQUIPEMENT-DES-PERSONNAGES.md) =====================
+
+// Never set up by the story: no weapon, no master quartz, no craft.
+bool NeverSetUp(uint16_t id);
+
+struct Kit {
+  uint16_t weapon, armor, boots, masterQuartz;
+};
+
+// Level newcomers start at: Rean's, or, when the story has not set them up (the opening battle is
+// fought without them, at level 1 in memory), the highest of the story's party.
+uint16_t ReferenceLevel(const Party& storyParty);
+
+// Makes a character the story has not brought yet ready to fight, with the same game functions
+// as the story's own scripts: `level` (if theirs is lower, 0 = keep theirs), weapon, armor, boots, orbment
+// slots, master quartz, quartz, crafts of their level, S-craft and brave order. Does nothing for
+// a character that already has something. Returns true if it was given.
+bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level);
+
+// The orbment shop does not know the enemies: opens the quartz slots of `id`, and the one of the
+// second master quartz if Rean's is open. Does nothing for a character without equipment.
+void OpenQuartzSlots(uint16_t id);
+
+uint16_t Level(uint16_t id);
+
+}  // namespace game
