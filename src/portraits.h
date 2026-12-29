@@ -2,6 +2,8 @@
 // Portraits of the playable enemies (menus, battle faces, S-craft cut-ins), which the game does not
 // have. Made on the player's own computer from the art already in their game's archive, as new
 // packages in data\asset\D3D11: no game file is changed, and none of its images is distributed.
+// A square PNG in bin\x64\CS3FreeParty-images\<enemy>.png replaces the menu portrait (all the images
+// for Ines, Ennea and Wallace, of whom the game has no drawing).
 #include <string>
 
 namespace portraits {

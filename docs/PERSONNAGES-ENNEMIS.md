@@ -103,3 +103,19 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
 
 Randy, Osborne, Vita et les autres n'ont pas d'animations de combat dans CS3 ; Cold Steel 4 en a
 peut-être. Les 12 places libres (28 à 39) étant prises, il faudra aussi décider où les mettre.
+
+## Images en pied et arrêt de course (29/12/2026)
+
+- **Arrêt de course** : un membre joue un clip de freinage (`STOP_RUN` après la course, `STOP_DASH` après
+  le sprint, `BTL_…` en garde) avant sa pose de repos. Les ennemis n'en avaient pas : ils empruntent
+  celui du membre qui leur prête déjà ses gestes, joué par `AniWait` selon le registre 6.
+- **Images en pied** : le jeu ne contient que des bustes des ennemis, et rien d'autre qu'une vignette pour
+  Ines, Ennea et Wallace. Le mod prend donc, s'il existe, `bin/x64/CS3FreeParty-images/<Nom>.png` (carré,
+  fond transparent, cadré par `tools/make_images.py`) pour le portrait du menu, et pour toutes les images
+  d'Ines, Ennea et Wallace. Sans ce fichier, il fait comme avant. Une image remplacée est reprise au
+  lancement suivant. La désinstallation ne touche pas à ce dossier.
+- **Origine** : dessins de Falcom publiés sur les sites officiels japonais. Cold Steel IV
+  (`falcom.co.jp/sen4`) : Rufus, Rutger, Shirley, McBurn, Arianrhod, Campanella, et Duvalie en tenue
+  civile. Cold Steel III (`falcom.co.jp/sen3`) : Siegfried, Victor, Ines, Ennea, dont la citation imprimée
+  a été effacée (retouche visible à la hanche de Victor). Wallace n'y est pas.
+- Ces dessins appartiennent à Falcom : le dossier `images/` n'est pas versionné ni mis dans l'installateur.

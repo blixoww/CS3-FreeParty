@@ -28,7 +28,9 @@ using Bytes = std::vector<uint8_t>;
 
 // End of every package made here: the uninstaller only deletes files that have it, and a new
 // version of the mod makes its own again.
-const char kMark[] = "CS3FreeParty-portrait-3";
+// Two versions: made from the game's art, or with the player's picture of that enemy (LoadPicture).
+const char kMark[] = "CS3FreeParty-portrait-4a", kMarkPicture[] = "CS3FreeParty-portrait-4b";
+static_assert(sizeof(kMark) == sizeof(kMarkPicture));
 
 bool WriteFileAll(const std::wstring& path, const Bytes& data) {
   HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
@@ -533,7 +535,7 @@ Bytes Lz4Compress(const Bytes& in) {
   return out;
 }
 
-bool WritePkg(const std::wstring& path, const std::vector<Entry>& files) {
+bool WritePkg(const std::wstring& path, const std::vector<Entry>& files, const char* mark) {
   Bytes out(8 + 0x50 * files.size());
   const uint32_t n = static_cast<uint32_t>(files.size());
   memcpy(out.data() + 4, &n, 4);
@@ -546,19 +548,19 @@ bool WritePkg(const std::wstring& path, const std::vector<Entry>& files) {
     memcpy(e + 0x40, v, 16);
     out.insert(out.end(), z.begin(), z.end());
   }
-  out.insert(out.end(), kMark, kMark + sizeof(kMark));
+  out.insert(out.end(), mark, mark + sizeof(kMark));
   // Never half a file under the real name, even if the game is closed meanwhile.
   const std::wstring tmp = path + L".tmp";
   return WriteFileAll(tmp, out) && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
-bool IsCurrent(const std::wstring& path) {
+bool IsCurrent(const std::wstring& path, const char* mark) {
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
   if (f == INVALID_HANDLE_VALUE) return false;
   char tail[sizeof(kMark)] = {};
   DWORD got = 0;
   SetFilePointer(f, -static_cast<LONG>(sizeof(kMark)), nullptr, FILE_END);
-  const bool ok = ReadFile(f, tail, sizeof(tail), &got, nullptr) && got == sizeof(tail) && memcmp(tail, kMark, sizeof(kMark)) == 0;
+  const bool ok = ReadFile(f, tail, sizeof(tail), &got, nullptr) && got == sizeof(tail) && memcmp(tail, mark, sizeof(kMark)) == 0;
   CloseHandle(f);
   return ok;
 }
@@ -735,6 +737,59 @@ bool LoadArt(Archive& a, const Face& f, const std::string& model, Art* out) {
   return true;
 }
 
+// A full-body drawing the player has put in bin\\x64\\CS3FreeParty-images\\<name>.png: square, framed
+// like the game's own menu portraits (tools/make_images.py). GDI+ reads it; loaded only when needed.
+std::wstring PicturePath(const std::wstring& game, const char* name) {
+  return game + L"\\bin\\x64\\CS3FreeParty-images\\" + std::wstring(name, name + strlen(name)) + L".png";
+}
+
+bool LoadPicture(const std::wstring& path, Img* out) {
+  struct Input { UINT32 version; void* debug; BOOL noThread, noCodecs; } input = {1, nullptr, FALSE, FALSE};
+  struct Data { UINT w, h; INT stride, format; void* scan; UINT_PTR reserved; } data = {};
+  HMODULE dll = LoadLibraryW(L"gdiplus.dll");
+  if (!dll) return false;
+  auto fn = [&](const char* n) { return reinterpret_cast<void*>(GetProcAddress(dll, n)); };
+  auto startup = reinterpret_cast<int(WINAPI*)(ULONG_PTR*, const Input*, void*)>(fn("GdiplusStartup"));
+  auto shutdown = reinterpret_cast<void(WINAPI*)(ULONG_PTR)>(fn("GdiplusShutdown"));
+  auto open = reinterpret_cast<int(WINAPI*)(const wchar_t*, void**)>(fn("GdipCreateBitmapFromFile"));
+  auto width = reinterpret_cast<int(WINAPI*)(void*, UINT*)>(fn("GdipGetImageWidth"));
+  auto height = reinterpret_cast<int(WINAPI*)(void*, UINT*)>(fn("GdipGetImageHeight"));
+  auto lock = reinterpret_cast<int(WINAPI*)(void*, const RECT*, UINT, INT, Data*)>(fn("GdipBitmapLockBits"));
+  auto unlock = reinterpret_cast<int(WINAPI*)(void*, Data*)>(fn("GdipBitmapUnlockBits"));
+  auto dispose = reinterpret_cast<int(WINAPI*)(void*)>(fn("GdipDisposeImage"));
+  ULONG_PTR token = 0;
+  bool ok = false;
+  if (startup && shutdown && open && width && height && lock && unlock && dispose && startup(&token, &input, nullptr) == 0) {
+    void* bitmap = nullptr;
+    UINT w = 0, h = 0;
+    if (open(path.c_str(), &bitmap) == 0 && bitmap) {
+      width(bitmap, &w), height(bitmap, &h);
+      const RECT all = {0, 0, static_cast<LONG>(w), static_cast<LONG>(h)};  // x, y, width, height
+      if (w == h && w >= 256 && w <= 4096 && lock(bitmap, &all, 1, 0x26200A, &data) == 0) {  // read, 32-bit ARGB
+        *out = Img(static_cast<int>(w), static_cast<int>(h));
+        for (UINT y = 0; y < h; ++y) {
+          const uint8_t* from = static_cast<const uint8_t*>(data.scan) + static_cast<ptrdiff_t>(data.stride) * y;
+          uint8_t* to = out->at(0, static_cast<int>(y));
+          for (UINT x = 0; x < w; ++x, from += 4, to += 4) to[0] = from[2], to[1] = from[1], to[2] = from[0], to[3] = from[3];
+        }
+        unlock(bitmap, &data);
+        ok = true;
+      }
+      dispose(bitmap);
+    }
+    shutdown(token);
+  }
+  FreeLibrary(dll);
+  return ok;
+}
+
+// The picture was replaced after the package was made.
+bool IsNewer(const std::wstring& picture, const std::wstring& package) {
+  WIN32_FILE_ATTRIBUTE_DATA a, b;
+  return GetFileAttributesExW(picture.c_str(), GetFileExInfoStandard, &a) && GetFileAttributesExW(package.c_str(), GetFileExInfoStandard, &b) &&
+         CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) > 0;
+}
+
 // The art at `scale`, its face centre at (x, y), on an empty w x h image.
 Img Place(const Art& a, int w, int h, double scale, double x, double y) {
   const int x0 = std::max(0, static_cast<int>(a.x - x / scale) - 2), y0 = std::max(0, static_cast<int>(a.y - y / scale) - 2);
@@ -790,7 +845,7 @@ const char kIconSheet[] = "I_ICONFP";
 
 // The game's second sheet of icons with the enemies' faces in free cells. Only the blocks of these
 // cells are encoded again: the rest stays as it is.
-bool BuildIcons(Archive& a, const std::vector<Img>& faces, const std::wstring& out) {
+bool BuildIcons(Archive& a, const std::vector<Img>& faces, const std::wstring& out, const char* mark) {
   std::vector<Entry> all, model;
   if (!a.Package("I_SYSTEM", &all) || !a.Package("I_CHR_F_016", &model)) return false;
   std::vector<Entry> files;
@@ -823,7 +878,7 @@ bool BuildIcons(Archive& a, const std::vector<Img>& faces, const std::wstring& o
         EncodeBlock(px, files[1].data.data() + at + 16 * (static_cast<size_t>((y / 4 + by) * (w / 4)) + x / 4 + bx));
       }
   }
-  return WritePkg(out, files);
+  return WritePkg(out, files, mark);
 }
 
 // The sheet of small faces and the written name used by the menus (measured on the members').
@@ -891,7 +946,7 @@ Img LinkFace(const Art& a) {
 }
 
 // A member's package under the enemy's number, with our image.
-bool Build(Archive& a, const std::string& kind, const char* from, const std::string& to, const Img& image, const std::wstring& out) {
+bool Build(Archive& a, const std::string& kind, const char* from, const std::string& to, const Img& image, const std::wstring& out, const char* mark) {
   std::vector<Entry> files;
   if (!a.Package(kind + from, &files)) return false;
   for (auto& f : files) {
@@ -905,7 +960,7 @@ bool Build(Archive& a, const std::string& kind, const char* from, const std::str
     f.data.assign(raw.begin(), raw.end());
     if (f.name.size() > 6 && f.name.compare(f.name.size() - 6, 6, ".phyre") == 0 && !Encode(image, &f.data)) return false;
   }
-  return WritePkg(out, files);
+  return WritePkg(out, files, mark);
 }
 
 std::atomic<bool> g_iconsReady{false};
@@ -917,7 +972,8 @@ DWORD WINAPI Worker(LPVOID) {
   for (int i = 0; i < 3; ++i) game = game.substr(0, game.find_last_of(L'\\'));
   const std::wstring out = game + L"\\data\\asset\\D3D11";
   Make(game, out);
-  g_iconsReady = IsCurrent(out + L"\\I_ICONFP.pkg");
+  const std::wstring icons = out + L"\\I_ICONFP.pkg";
+  g_iconsReady = IsCurrent(icons, kMark) || IsCurrent(icons, kMarkPicture);
   return 0;
 }
 
@@ -930,7 +986,16 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
   bool open = false;
   int made = 0, failed = 0;
   const std::wstring icons = outDir + L"\\" + std::wstring(kIconSheet, kIconSheet + strlen(kIconSheet)) + L".pkg";
-  const bool needIcons = !IsCurrent(icons);
+  // The small faces depend on the pictures of those who have no drawing in the game.
+  auto exists = [](const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
+  const char* iconMark = kMark;
+  for (size_t i = 0; i < enemies::kEnemyCount; ++i)
+    for (const auto& f : kFaces)
+      if (f.id == enemies::kEnemies[i].id && f.source == kNote && exists(PicturePath(game, enemies::kEnemies[i].name))) iconMark = kMarkPicture;
+  bool needIcons = !IsCurrent(icons, iconMark);
+  for (size_t i = 0; i < enemies::kEnemyCount; ++i)
+    for (const auto& f : kFaces)
+      if (f.id == enemies::kEnemies[i].id && f.source == kNote) needIcons |= IsNewer(PicturePath(game, enemies::kEnemies[i].name), icons);
   std::vector<Img> small(enemies::kEnemyCount);
   for (size_t i = 0; i < enemies::kEnemyCount; ++i) {
     const auto& e = enemies::kEnemies[i];
@@ -941,16 +1006,21 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
       const char* kind;
       bool byId;
     };
-    std::vector<Target> todo;
-    for (const Target& t : {Target{"I_CHR_", true}, {"I_CHR_F_", true}, {"I_BTLFC", false}, {"I_BTLLFC", false}, {"I_BTLCHC", false}, {"I_BTLCBC", false}, {"I_BTLCEC", false}}) {
-      const std::string name = std::string(t.kind) + (t.byId ? id : model);
-      if (!IsCurrent(outDir + L"\\" + std::wstring(name.begin(), name.end()) + L".pkg")) todo.push_back(t);
-    }
-    // Five of them have the game's own cut-ins.
     const Face* face = nullptr;
     for (const auto& f : kFaces)
       if (f.id == e.id) face = &f;
     if (!face) continue;
+    // The player's picture: for the menu portrait, and for everything if the game has no drawing.
+    const std::wstring picture = PicturePath(game, e.name);
+    const bool hasPicture = exists(picture);
+    auto markOf = [&](const Target& t) { return hasPicture && (face->source == kNote || strcmp(t.kind, "I_CHR_") == 0) ? kMarkPicture : kMark; };
+    std::vector<Target> todo;
+    for (const Target& t : {Target{"I_CHR_", true}, {"I_CHR_F_", true}, {"I_BTLFC", false}, {"I_BTLLFC", false}, {"I_BTLCHC", false}, {"I_BTLCBC", false}, {"I_BTLCEC", false}}) {
+      const std::string name = std::string(t.kind) + (t.byId ? id : model);
+      const std::wstring pkg = outDir + L"\\" + std::wstring(name.begin(), name.end()) + L".pkg";
+      if (!IsCurrent(pkg, markOf(t)) || (markOf(t) == kMarkPicture && IsNewer(picture, pkg))) todo.push_back(t);
+    }
+    // Five of them have the game's own cut-ins.
     if (todo.size() == 2 && face->source == kCutIn && !todo[0].byId) todo.clear();
     if (todo.empty() && !needIcons) continue;
     if (!open && !(open = archive.Open(game + L"\\data\\asset\\D3D11\\assets.pka"))) {
@@ -963,6 +1033,12 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
       ++failed;
       continue;
     }
+    Img full;
+    if (hasPicture && !LoadPicture(picture, &full)) Log("portraits: picture of %s not readable, it must be a square PNG", e.name);
+    if (full.w && face->source == kNote) {
+      const float k = full.w / 2048.0f;
+      art = {Crop(full, 0, 0, full.w, static_cast<int>(1130 * k)), 1024 * k, 490 * k, 285 * k};  // down to the waist
+    }
     const std::wstring name(e.name, e.name + strlen(e.name));
     if (needIcons) small[i] = Sharpen(Place(art, kIconSize, kIconSize, 40 / art.size, 23, 24), 0.3f);
     Img cutIn;
@@ -970,7 +1046,7 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
       const std::string to = t.byId ? id : model, kind = t.kind, pkg = kind + to;
       if (archive.Has(pkg)) continue;
       Img im;
-      if (kind == "I_CHR_") im = Standing(art);
+      if (kind == "I_CHR_") im = full.w ? Resize(full, 2048, 2048) : Standing(art);
       else if (kind == "I_CHR_F_") im = MenuSheet(art, name);
       else if (kind == "I_BTLFC") im = BattleFaces(art);
       else if (kind == "I_BTLLFC") im = LinkFace(art);
@@ -981,7 +1057,7 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
         if (!cutIn.w) cutIn = Place(art, 2048, 2048, 800 / art.size, 1000, 850);
         im = kind == "I_BTLCBC" ? cutIn : Crop(cutIn, 0, 850 - 256, 2048, 850 + 256);
       }
-      if (Build(archive, kind, t.byId ? kMemberId : kMemberModel, to, im, outDir + L"\\" + std::wstring(pkg.begin(), pkg.end()) + L".pkg")) ++made;
+      if (Build(archive, kind, t.byId ? kMemberId : kMemberModel, to, im, outDir + L"\\" + std::wstring(pkg.begin(), pkg.end()) + L".pkg", markOf(t))) ++made;
       else {
         Log("portraits: %s not made", pkg.c_str());
         ++failed;
@@ -989,7 +1065,7 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
     }
   }
   if (open && needIcons) {
-    if (BuildIcons(archive, small, icons)) ++made;
+    if (BuildIcons(archive, small, icons, iconMark)) ++made;
     else {
       Log("portraits: small faces not made");
       ++failed;

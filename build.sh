@@ -27,5 +27,7 @@ if [ "${1:-}" = install ]; then
   bin="$HOME/.local/share/Steam/steamapps/common/The Legend of Heroes Trails of Cold Steel III/bin/x64"
   # New file then rename: safe even while the game has the previous DLL open.
   cp dist/xinput9_1_0.dll "$bin/xinput9_1_0.dll.new" && mv -f "$bin/xinput9_1_0.dll.new" "$bin/xinput9_1_0.dll"
+  # Full-body drawings, if there are any on this computer (tools/make_images.py; never versioned).
+  if [ -d images ]; then mkdir -p "$bin/CS3FreeParty-images" && cp images/*.png "$bin/CS3FreeParty-images/"; fi
   echo "Copied into $bin"
 fi
