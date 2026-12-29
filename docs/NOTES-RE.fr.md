@@ -1,0 +1,119 @@
+# Notes de rétro-ingénierie - ed8_3_PC.exe
+
+Steam build 16668702, md5 `be89036e8ec0a1317f224c7b7e6770c2`, 64 bits, base `0x140000000`, sans
+ASLR. Les décalages de données ci-dessous ont été relus dans le jeu lancé (`tools/live.py`, lecture
+seule) et sont justes. Le reste vient de la **lecture** de l'exécutable et des scripts ; ce qui n'a pas été confirmé
+en jeu est signalé. Adresses des fonctions utilisées : `src/addresses.h` (premiers octets vérifiés
+au démarrage du mod et par `tests/check_exe.py`). Décalages : `src/game_internal.h`.
+
+## Injection
+L'exe importe `XINPUT9_1_0.dll` (XInputGetState, XInputSetState) : même principe que CS2, une DLL
+du même nom dans `bin/x64`. Détournement par `FF 25 00000000 <adresse 64 bits>` (14 octets).
+
+## Objet du jeu, G = [0x140C53290]
+| Décalage | Contenu |
+|---|---|
+| `+0x1CE8` | terrain F (nul sans carte) |
+| `+0x20D960/968/970/9B8/9D0/9D8/9F8` | tables objets (2 langues), magies, noms, chrdata, status, orbement |
+| `+0x34E220`, `+0x34E230` | équipe et réserve : `{u32 nombre, u32 pas_à_moi, u16* données}` ; le jeu ne libère que si pas_à_moi = 0 |
+| `+0x356628` | inventaire (`this` des fonctions d'équipement), sac en `+0x356630` |
+| `+0x3566F0 + id*0x5C` | PV, PV max (u32), EP `+8`, EP max `+A`, CP `+C`, EXP `+34`, niveau `+38` |
+| `+0x3596F0 + id*0x14` | équipement, 10 u16, vide = 9999 |
+| `+0x359AB0 + id*0x10` | crafts connus |
+| `+0x35A3B0 + id*0x12` | niveau des emplacements d'orbement |
+| `+0x35AAD0 + id*0x12` | orbement : quartz maître, sous-maître, 7 quartz |
+| `+0x35C4F8 + id*4` | drapeaux : `0x20000000` déjà venu, `0x01000000` suit seulement, `0x800/1000/2000` équipement verrouillé |
+
+Tous ces tableaux ont **48 places** (ids 0 à 47). Libres : 28 à 39.
+Réserve : après 4 membres actifs ; le jeu en admet 2 ou 3 selon `byte[G+0x2AED] & 0x10`. Le mod en
+écrit 3 : effet avant que le jeu ne le permette, **à vérifier en jeu**.
+
+## Terrain F
+Modèles `+0xDD0` (nombre) et `+0xDD8` (liste) ; contrôlé `+0x39F48`, caméra `+0x39F50`, meneur
+`+0x5A6A0`. Modèle : id `+0x7D8`, type `+0x7DC` (1 = créé pour l'équipe), script `+0xA50`.
+
+Objet de combat `+0x5A778` : il existe **tout le temps** que la carte existe. C'est son champ `+0xC`
+qui dit si un combat a lieu (0 = non, 1 à 11 = phases).
+
+`0x1402CBD20` crée les modèles de l'équipe. Il **détruit et recrée** tout modèle d'un membre dont le
+type n'est pas 1 : le mod n'ajoute donc jamais un personnage que la scène a déjà posé sur la carte.
+Drapeau de jeu `0x309` levé : seul le meneur est créé.
+
+**Scène en cours** : `+0x5A6C8` (u16), `0xFFFF` au repos. L'instruction de script `0x3D` (« début »)
+y écrit le type de scène, `0x81` (« fin ») le remet à `0xFFFF`. Observé dans le jeu lancé, y compris
+pour un combat scénarisé, qui se déroule **à l'intérieur** de la scène. Comptage sur tous les
+scripts : types 0 et 10 à 21 = scènes (`EV_`, `QS_`, `SB_`) ; type 4 = gestes du joueur
+(`EV_DoJump`, changement de tenue).
+
+`G+0x368C` résume le mode : `0x2` scène, `0x10` menu ouvert, `0x80` combat ou scène.
+
+## Scripts
+Table des instructions : `0x141A3BFA0 + 0x1D*16`, 16 octets chacune. `0x48` stats, `0x49` équipe,
+`0x66` crafts, `0x69` liens, `0x6F` objets, `0x70` équipement, `0xB1` drapeaux.
+Les kits de `src/characters.h` sont ce que donnent ces instructions à la première venue de chacun ;
+le mod appelle les mêmes fonctions. Ajout d'objet (`0x1403377A0`) : 5e argument = tri, 6e =
+trophées, que le mod laisse à 0. Quartz maître de départ de Rean : pas
+trouvé dans les scripts ; 3200 (Brigid) est déduit de la suite 3201 à 3203 de Juna, Kurt et Altina.
+
+Au combat d'ouverture (Juna, Kurt, Altina, Musse, Ash, niveau 35), Rean est au niveau 1 et sans
+équipement : le niveau donné aux nouveaux venus est alors celui de l'équipe de l'histoire.
+
+## Animations
+Tous les hommes partagent les animations `C_CHRX00_*`, toutes les femmes `C_CHRX01_*`, et modèle et
+script sont deux champs séparés dans `t_name`. Un modèle sans animations de combat peut donc
+recevoir le script d'un autre personnage. **Pas encore essayé en jeu.**
+
+### Appels de fonctions
+
+Instructions `02`, `04`, `1E` et `AE` : le code qui précède ou suit le nom dit où chercher la fonction,
+**11 (0x0B)** le script du personnage, **19 (0x13)** `btlcom`, **21 (0x15)** `sound`. `sen.py` les affiche en
+décimal. Avec un autre code, l'appel est ignoré sans erreur.
+Le jeu tient son propre journal dans `%TEMP%\sen3log.txt` : modèles chargés, attaches, tables.
+
+### Répliques en combat
+
+`0x14013AD60` (G + `0x373908`, type) choisit un membre au hasard et cherche sa ligne dans `t_active`
+(G + `0x374180`, liste `0x38`, 0x38 octets : personnage +0x12, type +0x32), sans vérifier qu'elle existe.
+
+### Qui est « moi » dans un script
+
+`0x1403C8590` traduit 0xFFFE en acteur. Si un écran montre des personnages 3D (F + `0x5A720`, `0x5A740`
+ou `0x5A748`, voir `kScreens`), c'est la copie de l'écran, créée au besoin (`0x1402264A0`), et non
+l'acteur de la carte : ne pas créer d'acteur à ce moment-là. `0x1402567A0` (changement de tenue) retire
+clips et objets attachés, puis appelle PreInit, AniReset et OnChangeSkin, jamais Init.
+Un clip absent n'est pas une erreur, mais l'attente de sa fin (`2D`) bloque le combat.
+Condition `7A 2` : nom du clip en cours (acteur + `0x238`). Clips chargés : acteur + `0x820`.
+
+## Ennemis ajoutés
+Listes `{u32 nombre, u32 pas à nous, T* données}` ; textes = pointeurs, bit 0 à 1 = « ne pas libérer ».
+
+| Donnée | Table dans G | Liste | Enregistrement |
+|---|---|---|---|
+| Nom, modèle, script | `+0x20D9B8` | `+0x38` | 0x50, id u16 |
+| Statistiques | `+0x20D9D8` | `+0x38` | 0x108, clé = texte `+0` ; sexe `+0x9C` (0 homme, 1 femme) |
+| Attaque de terrain | `+0x20D9D8` | `+0x48` | 0x28 |
+| Id → statistiques | `+0x20D9D8` | `+0x78` | 0x10 : id u16, nom `+8` |
+| Personnage, voix | `+0x20D9D0` | `+0x38`, `+0x78` | 0x30, 26 |
+| Orbement | `+0x20D9F8` | `+0x38`, `+0x48` | 18 |
+| Coût des emplacements | `+0x20DA88` | `+0x38` | 20 |
+| Liens | `+0x20DA08` | `+0x38` | 0x18, textes `+8` et `+0x10` |
+| Crafts | `+0x20D970` | `+0x38` | 0xB8 |
+| Objets (anglais, français) | `+0x20D960`, `+0x20D968` | index `+0x58 + id × 8` | 0xD0, id `+0x18` |
+
+Scripts d'animation : chargés par `0x1403CA410`, donnés à un acteur par `0x14025E310` ; id du
+personnage à `acteur + 0x7D8`. `tools/anim.py` relit et réécrit à l'identique les 17555 fonctions.
+
+## Images
+`assets.pka` : `u32 0x7FF7CF0D`, `u32 n`, paquets (nom[32], `u32 k`, k × {nom[64], empreinte[32]}),
+`u32 m`, m × {empreinte[32], `u64` position, `u32` taille stockée, `u32` taille, `u32` type, 4 = LZ4}.
+Un `.pkg` libre dans `data/asset/D3D11` : `u32 0`, `u32 n`, n × 0x50 {nom[64], taille, taille stockée,
+position, 4 = LZ4}. Texture `.phyre` : BC7 à la fin du fichier, de bas en haut ; largeur et hauteur
+juste avant le dernier `PTexture2D`.
+
+`I_CHR_` et `I_CHR_F_` sont numérotés par **id de personnage**, `I_BTL*C` par **numéro de modèle**.
+Petites icônes : cases de 48 pixels, 16 par ligne ; 0 à 399 dans `I_ICONS` (G + `0x4020`), 400 et plus dans
+`I_ICONS2` (G + `0x4030`, paquet `I_SYSTEM`). Les visages sont les 528 + id ; le mod met les siens dans les
+cases libres 496 à 507 d'une copie, `I_ICONFP`. Fiche de menu (G + `0x20D9D0`, liste `0x38`, 0x30 octets) :
++2 et +4 ordre, +0x10 et +0x14 décalage vertical du portrait `I_CHR` (deux tailles), +0x20 icône.
+`I_CHR` : 2048 x 2048, tête d'environ 285 pixels centrée vers (1024, 490).
+Ceux du mod finissent par `CS3FreeParty-portrait-<version>`, que le désinstallateur cherche.
