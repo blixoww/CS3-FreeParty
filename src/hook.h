@@ -32,6 +32,10 @@ bool SyncRunning();
 // False when there is no map (title screen, loading...).
 bool RefreshFieldActors();
 
+// The game often hung when closing, mod or not: it closes its global lock, then waits for it while
+// destroying the models. `closing` is called first; no tick must touch the game afterwards.
+bool InstallCloseHook(void (*closing)());
+
 // Playable enemies whose model on the map has no battle animations and no weapon get them: their
 // script ran while a menu was showing characters, or the game changed their outfit. Without them
 // the battle would wait for an attack that never ends. Every tick, game thread.

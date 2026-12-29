@@ -26,7 +26,7 @@ for name, s, size in sigs:
     ok = len(b) == int(size) and at(addr[name], len(b)) == b
     bad += not ok
     if not ok: print('MISMATCH', name, len(b), size, at(addr[name], len(b)).hex())
-missing = set(addr) - {s[0] for s in sigs} - {'kGameObjectPtr', 'kLanguage'}
+missing = set(addr) - {s[0] for s in sigs} - {'kGameObjectPtr', 'kLanguage', 'kModelLockOwner'}
 print(len(sigs), 'signatures, addresses without one:', missing or 'none'); bad += bool(missing)
 hk = open(root + '/src/hook.cpp').read()
 for arr, name in re.findall(r'uint8_t kSyncPrologue\[19\] = \{([^}]+)\}()', hk):

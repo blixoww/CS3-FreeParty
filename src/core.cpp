@@ -377,7 +377,16 @@ void Tick() {
   if (changed) NotifyUi();
 }
 
+// The game starts closing normally (game thread): its objects go away one after the other.
+bool g_closing = false;
+void OnGameClosing() {
+  g_closing = true;
+  Log("game closing");
+  if (!g_fatalSeen && !g_markerPath.empty()) DeleteFileW(g_markerPath.c_str());
+}
+
 void TimedTick() {
+  if (g_closing) return;
   if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
   LARGE_INTEGER a, b;
   QueryPerformanceCounter(&a);
@@ -486,6 +495,7 @@ DWORD WINAPI BootThread(LPVOID) {
     const bool enemiesOn = hook::InstallMapStartHook(&BeforeMap) && hook::InstallChatterHook() && scripts;
     if (enemiesOn) portraits::Start();
     else Log("enemy animations unavailable: enemies turned off");
+    hook::InstallCloseHook(&OnGameClosing);
     if (g_cfg.gameDebugLog) hook::InstallGameDebugLog();
     std::lock_guard<std::mutex> lock(g_mu);
     g_snap.actorHook = hooked;

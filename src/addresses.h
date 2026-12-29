@@ -42,6 +42,8 @@ constexpr uintptr_t kRunFunction = 0x14025A970;       // actor, function name, t
 constexpr uintptr_t kLoadTexture = 0x14024BBD0;       // G + kOffTextures, name, null, 0, 0xFFFF -> entry
 constexpr uintptr_t kStartMap = 0x1402C5D70;          // Field::initField(): every map, loaded saves included (hooked)
 constexpr uintptr_t kChatter = 0x14013AD60;           // G + 0x373908, kind: a random member says a line (hooked)
+constexpr uintptr_t kCloseGame = 0x1406C5AE0;         // G: frees everything when the game closes (hooked)
+constexpr uintptr_t kModelLockOwner = 0x140A85430;    // not null: models are destroyed under the lock G + 0x28
 constexpr uintptr_t kAlloc = 0x1404DAFA0;             // size, alignment, file, line, null
 constexpr uintptr_t kFree = 0x1404DAF70;              // pointer
 
@@ -65,6 +67,7 @@ inline constexpr Signature kCode[] = {
     {kEquip, "\x40\x53\x55\x56\x57\x41\x56\x41\x57\x48\x81\xEC\x58\x04\x00\x00", 16},
     {kSetQuartz, "\x40\x53\x55\x56\x57\x41\x54\x41\x55\x41\x56\x41\x57\x48\x81\xEC", 16},
     {kStartMap, "\x48\x8B\xC4\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xA8\x28\xFB\xFF\xFF", 19},
+    {kCloseGame, "\x48\x89\x5C\x24\x20\x57\x48\x83\xEC\x20\x80\xB9\x84\x05\x00\x00\x00", 17},
     {kChatter, "\x48\x8B\xC4\x48\x89\x48\x08\x57\x41\x54\x41\x55\x41\x56\x41\x57", 16},
     {kSetSlotLevel, "\x66\x83\xFA\x30\x73\x34\x66\x41\x83\xF8\x09\x73\x2D", 13},
     {kSlotOrder, "\x66\x83\xFA\x30\x0F\x83\x54\x01\x00\x00\x41\x54\x41\x56", 14},

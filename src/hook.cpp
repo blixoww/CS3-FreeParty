@@ -66,6 +66,18 @@ void* StartMapHook(void* field) {
   return g_startMap(field);
 }
 
+using CloseGameFn = int (*)(void* game);
+CloseGameFn g_closeGame = nullptr;
+void (*g_closing)() = nullptr;
+
+int CloseGameHook(void* game) {
+  if (g_closing) g_closing();
+  // The lock is closed a few instructions later, and each model destroyed after that waits for it.
+  // Null is what the game itself uses to destroy models without the lock, when it changes map.
+  *reinterpret_cast<void**>(addr::kModelLockOwner) = nullptr;
+  return g_closeGame(game);
+}
+
 using ChatterFn = uint8_t (*)(void* lines, uint16_t kind);
 ChatterFn g_chatter = nullptr;
 
@@ -128,6 +140,16 @@ bool InstallMapStartHook(void (*before)()) {
     g_startMap = reinterpret_cast<StartMapFn>(
         patch::InstallHook(addr::kStartMap, kPrologue, reinterpret_cast<void*>(&StartMapHook), "map start hook"));
   return g_startMap != nullptr;
+}
+
+bool InstallCloseHook(void (*closing)()) {
+  static const uint8_t kPrologue[17] = {0x48, 0x89, 0x5C, 0x24, 0x20, 0x57, 0x48, 0x83, 0xEC,
+                                        0x20, 0x80, 0xB9, 0x84, 0x05, 0x00, 0x00, 0x00};
+  g_closing = closing;
+  if (!g_closeGame)
+    g_closeGame = reinterpret_cast<CloseGameFn>(
+        patch::InstallHook(addr::kCloseGame, kPrologue, reinterpret_cast<void*>(&CloseGameHook), "close hook"));
+  return g_closeGame != nullptr;
 }
 
 bool InstallChatterHook() {
