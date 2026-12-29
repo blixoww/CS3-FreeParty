@@ -1,0 +1,153 @@
+// Offline tests of the parts that do not need the game: party rules, character sheet, .ini, hook.
+#include <windows.h>
+
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <vector>
+
+#include "aniscript.h"
+#include "characters.h"
+#include "config.h"
+#include "enemies.h"
+#include "patch.h"
+#include "rules.h"
+
+using rules::Party;
+static int g_failed = 0, g_run = 0;
+#define CHECK(x) (++g_run, (x) ? (void)0 : (void)(++g_failed, printf("FAILED %s:%d %s\n", __FILE__, __LINE__, #x)))
+
+static void Rules() {
+  CHECK((rules::Sanitize({0, 0, 48, 16, 0xFFFF, 3}) == Party{0, 16, 3}));
+  CHECK(rules::Sanitize({0, 1, 2, 3, 4, 5, 6, 7, 8}).size() == rules::kMaxParty);
+  CHECK(rules::ReserveOf({0, 1, 2, 3}).empty());
+  CHECK((rules::ReserveOf({0, 1, 2, 3, 4, 5}) == Party{4, 5}));
+  CHECK(rules::Consistent({0, 1, 2, 3, 4}, {4}));
+  CHECK(!rules::Consistent({0, 1, 2, 3, 4}, {}));
+  CHECK(!rules::Consistent({}, {}));
+  CHECK(rules::SameSet({1, 2}, {2, 1}) && !rules::SameSet({1, 2}, {1, 3}));
+}
+
+static void Scenes() {
+  CHECK(rules::IsScene(0) && rules::IsScene(10) && rules::IsScene(20));
+  CHECK(!rules::IsScene(4) && !rules::IsScene(rules::kNone));
+}
+
+static void Characters() {
+  std::set<uint16_t> ids, weapons, quartz;
+  for (const auto& c : kChars) {
+    CHECK(c.id < rules::kMaxCharId && ids.insert(c.id).second && FindChar(c.id) == &c);
+    CHECK(FindCharByName(c.name) == &c);
+    CHECK(weapons.insert(c.weapon).second);
+    CHECK(quartz.insert(c.masterQuartz).second);
+    // t_magic: 50 ids per character from 2000, S-craft at +20, brave order at +30.
+    if (c.group != kGroupEnemy) CHECK(c.order / 50 * 50 == c.order - 30 && (c.sCraft == 0 || c.sCraft == c.order - 10));
+    uint16_t last = 1;
+    for (const auto& q : c.quartz) {
+      if (!q.item) break;
+      CHECK(q.position > last && q.position < 9 && q.item >= 3300 && q.item < 3700);
+      last = q.position;
+    }
+  }
+  CHECK(ids.size() == 37);
+}
+
+static void Ini() {
+  wchar_t dir[MAX_PATH];
+  GetTempPathW(MAX_PATH, dir);
+  const std::wstring ini = std::wstring(dir) + L"cs3fp-test.ini";
+  FILE* f = _wfopen(ini.c_str(), L"w");
+  CHECK(f != nullptr);
+  if (!f) return;
+  fputs("[General]\nTeam = Rean, Aurelia, Nobody, Rean, 3\nLanguage = fr\nPriority = Mine\n"
+        "[Preset.Boss]\nTeam = Claire, Lechter\n[State]\nGameParty = 0,10,11\n[Kits]\nTio = 1,2,3,4\n", f);
+  fclose(f);
+  ConfigSetPath(ini);
+  const Config c = ConfigLoad();
+  CHECK((c.team == Party{0, 16, 3}));
+  CHECK(c.language == L"fr" && c.priorityMine && c.giveStarterKit && c.raiseLevel && !c.preloadAll);
+  CHECK(c.presets.count(L"Boss") && (c.presets.at(L"Boss") == Party{23, 24}));
+  CHECK((c.lastGameParty == Party{0, 10, 11}));
+  CHECK(KitFor(c, 21).weapon == 1 && KitFor(c, 21).masterQuartz == 4);
+  CHECK(KitFor(c, 16).weapon == 1450 && KitFor(c, 16).armor == 414);
+  DeleteFileW(ini.c_str());
+}
+
+// A real detour on a page laid out like the game's function: same prologue, then a body that
+// undoes it and returns a constant.
+static int g_detoured = 0;
+static int (*g_original)(void*) = nullptr;
+static int Detour(void* p) {
+  ++g_detoured;
+  return g_original(p) + 1;
+}
+static void Hook() {
+  static const uint8_t kPrologue[19] = {0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56,
+                                        0x41, 0x57, 0x48, 0x8D, 0xA8, 0x88, 0xFB, 0xFF, 0xFF};
+  static const uint8_t kBody[] = {0x41, 0x5F, 0x41, 0x5E, 0x41, 0x5D, 0x41, 0x5C, 0x5D,  // pops
+                                  0xB8, 41, 0, 0, 0, 0xC3};                             // return 41
+  auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+  CHECK(code != nullptr);
+  if (!code) return;
+  memcpy(code, kPrologue, sizeof(kPrologue));
+  memcpy(code + sizeof(kPrologue), kBody, sizeof(kBody));
+  auto fn = reinterpret_cast<int (*)(void*)>(code);
+  CHECK(fn(nullptr) == 41);
+  g_original = reinterpret_cast<int (*)(void*)>(
+      patch::InstallHook(reinterpret_cast<uintptr_t>(code), kPrologue, reinterpret_cast<void*>(&Detour), "test"));
+  CHECK(g_original != nullptr);
+  if (!g_original) return;
+  CHECK(fn(nullptr) == 42 && g_detoured == 1);
+  CHECK(patch::Matches(reinterpret_cast<uintptr_t>(code), kPrologue, sizeof(kPrologue)));  // still "original"
+  code[64] = 0x90;
+  CHECK(!patch::InstallHook(reinterpret_cast<uintptr_t>(code) + 64, kPrologue, nullptr, "refused"));
+}
+
+// Enemy sheets, and their animation scripts extended by the mod's own code. `game` is the game's
+// folder; `out`, if given, receives the results for tests/check_scripts.py.
+void Enemies(const char* game, const char* out) {
+  std::set<int> crafts;
+  for (size_t i = 0; i < enemies::kEnemyCount; ++i) {
+    const auto& e = enemies::kEnemies[i];
+    const CharInfo* c = FindChar(e.id);
+    CHECK(c && c->group == kGroupEnemy && c->weapon == e.weapon.id);
+    if (!c) continue;
+    bool sCraft = !c->sCraft;
+    for (size_t k = 0; k < e.craftCount; ++k) {
+      CHECK(crafts.insert(e.crafts[k].id).second);
+      sCraft |= e.crafts[k].id == c->sCraft;
+    }
+    CHECK(sCraft);
+    for (uint16_t from : {e.donor, e.stats, e.field}) CHECK(FindChar(from) && FindChar(from)->group != kGroupEnemy);
+    for (int fr = 0; game && fr < 2; ++fr) {
+      char path[1024];
+      snprintf(path, sizeof(path), "%s/data/scripts/ani/%s/%s.dat", game, fr ? "dat_fr" : "dat_en", e.script);
+      FILE* f = fopen(path, "rb");
+      CHECK(f != nullptr);
+      if (!f) continue;
+      std::vector<uint8_t> script(1 << 20);
+      script.resize(fread(script.data(), 1, script.size(), f));
+      fclose(f);
+      const auto grown = aniscript::Extend(script.data(), e);
+      CHECK(grown.size() > script.size() + e.codeSize);
+      script[script.size() / 2] ^= 1;  // somebody else's version of the file is left alone
+      CHECK(aniscript::Extend(script.data(), e).empty());
+      if (!out) continue;
+      snprintf(path, sizeof(path), "%s/%s_%s.dat", out, e.script, fr ? "fr" : "en");
+      f = fopen(path, "wb");
+      CHECK(f && fwrite(grown.data(), 1, grown.size(), f) == grown.size());
+      if (f) fclose(f);
+    }
+  }
+}
+
+int main(int argc, char** argv) {
+  Enemies(argc > 1 ? argv[1] : nullptr, argc > 2 ? argv[2] : nullptr);
+  Rules();
+  Scenes();
+  Characters();
+  Ini();
+  Hook();
+  printf("%d checks, %d failed\n", g_run, g_failed);
+  return g_failed != 0;
+}
