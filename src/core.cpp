@@ -270,39 +270,53 @@ void Heartbeat() {
 
 // Scenes: if the controlled character is not one the story expects, control goes to the story's
 // leader for the scene and comes back afterwards (never during a battle: some are fought in the
-// middle of a scene). The player's own actions (jump...) keep control, and so does a mount.
+// middle of a scene). The player's own actions (jump, chest...) keep control, and so does a mount:
+// a chest opens for the character standing next to it, and stayed shut when control went away.
 void FollowScenes() {
-  static bool s_inEvent = false;
+  static uint16_t s_kind = rules::kNone;
   static uint16_t s_savedLeader = 0xFFFF;
   if (!g_snap.inGame) {
-    s_inEvent = false;
+    s_kind = rules::kNone;
     s_savedLeader = 0xFFFF;
     return;
   }
   if (game::InBattle()) return;
   const uint16_t kind = game::EventKind();
-  const bool ev = kind != rules::kNone;
-  if (ev && !s_inEvent) {
-    s_inEvent = true;
+  if (kind == s_kind) return;
+  s_kind = kind;  // may change without a pause: some switches start a scene
+  if (kind != rules::kNone) {
     const uint16_t leader = game::FieldLeader();
     const auto& story = g_snap.gameParty;
-    const bool scene = rules::IsScene(kind);
-    Log("map event, kind %u%s", kind, scene ? "" : " (player's action, control kept)");
+    const std::string function = game::EventFunction();
+    const bool scene = rules::IsScene(kind, function.c_str());
+    Log("map event, kind %u, %s%s", kind, function.c_str(), scene ? "" : " (player's action, control kept)");
     if (scene && g_snap.mineActive && s_savedLeader == 0xFFFF && !story.empty() && leader != 0xFFFF &&
         game::ControlledCharId() < rules::kMaxCharId &&
         std::find(story.begin(), story.end(), leader) == story.end() && hook::ChangeLeader(story[0])) {
       s_savedLeader = leader;
       Log("scene: control goes from %u to the story's leader %u", leader, story[0]);
     }
-  } else if (!ev && s_inEvent) {
-    s_inEvent = false;
-    if (s_savedLeader != 0xFFFF) {
-      const game::Party now = game::ReadParty();
-      if (std::find(now.begin(), now.end(), s_savedLeader) != now.end() && hook::ChangeLeader(s_savedLeader))
-        Log("scene over: control back to %u", s_savedLeader);
-      s_savedLeader = 0xFFFF;
-    }
+  } else if (s_savedLeader != 0xFFFF) {
+    const game::Party now = game::ReadParty();
+    if (std::find(now.begin(), now.end(), s_savedLeader) != now.end() && hook::ChangeLeader(s_savedLeader))
+      Log("scene over: control back to %u", s_savedLeader);
+    s_savedLeader = 0xFFFF;
   }
+}
+
+// For the log: what the game does with an object the controlled character can reach (chest, thing to
+// pick up, door...). It must be offered, and its balloon shown, for the button to do anything.
+void FollowObjects() {
+  static game::ObjectInReach s_last{};
+  static int s_lines = 0;
+  game::ObjectInReach o;
+  if (!g_snap.inGame || s_lines >= 200 || game::InBattle() || !game::FindObjectInReach(o)) return;
+  if (o == s_last) return;
+  s_last = o;
+  ++s_lines;
+  Log("object in reach of %u: %s (type %u) %s, balloon %s | free %d, held %d, script %d, person %u, state %X, visible %.2f, mode %X",
+      game::ControlledCharId(), o.name, o.type, o.offered ? "offered" : "NOT offered", o.balloon ? "shown" : "hidden", o.free, o.held,
+      o.scriptRuns, o.person, o.state, o.visible, static_cast<unsigned>(o.mode));
 }
 
 // What the window shows. Returns true if something it shows changed.
@@ -358,6 +372,7 @@ void Tick() {
 
   Heartbeat();
   FollowScenes();
+  FollowObjects();
   changed |= UpdateSnapshot();
   if (changed) NotifyUi();
 }

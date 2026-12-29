@@ -29,8 +29,10 @@ static void Rules() {
 }
 
 static void Scenes() {
-  CHECK(rules::IsScene(0) && rules::IsScene(10) && rules::IsScene(20));
-  CHECK(!rules::IsScene(4) && !rules::IsScene(rules::kNone));
+  CHECK(rules::IsScene(0, "EV_00_01_00") && rules::IsScene(0, "LP_switch_r") && rules::IsScene(10, "TK_Enter"));
+  CHECK(rules::IsScene(21, "LP_FISHPOINT_00") && rules::IsScene(21, "LP_fishpoint01"));
+  CHECK(!rules::IsScene(20, "LP_tbox") && !rules::IsScene(21, "LP_tbox") && !rules::IsScene(20, ""));
+  CHECK(!rules::IsScene(4, "EV_DoJump") && !rules::IsScene(rules::kNone, ""));
 }
 
 static void Characters() {

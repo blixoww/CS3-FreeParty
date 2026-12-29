@@ -1,6 +1,7 @@
 #include "rules.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace rules {
 
@@ -38,6 +39,9 @@ bool SameSet(Party a, Party b) {
   return a == b;
 }
 
-bool IsScene(uint16_t eventKind) { return eventKind != kNone && (eventKind == 0 || eventKind >= 10); }
+bool IsScene(uint16_t eventKind, const char* function) {
+  if (eventKind == kObject || eventKind == kObjectOpen) return !_strnicmp(function, "LP_fishpoint", 12);
+  return eventKind != kNone && (eventKind == 0 || eventKind >= 10);
+}
 
 }  // namespace rules

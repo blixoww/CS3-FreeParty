@@ -25,10 +25,12 @@ bool Consistent(const Party& party, const Party& reserve);
 // Same members, in any order.
 bool SameSet(Party a, Party b);
 
-// Map event started by the script instruction 0x3D: is it a story scene? Counted over all the
-// game's scripts, kind 0 and kinds from 10 are the scenes (EV_, QS_, SB_ functions); 1 to 9 are
-// the player's own actions on the field (4: jumping, changing outfit), where switching the
-// controlled character in the middle would break the action. 0xFFFF = no event.
-bool IsScene(uint16_t eventKind);
+// Map event started by the script instruction 0x20: should the story's leader play it? Counted over
+// all the game's scripts: kind 0 is the scenes (EV_, QS_, SB_ functions), 10 and 11 the dialogues; 1 to
+// 9 are the player's own actions on the field (4: jumping, changing outfit) and 20-21 the use of an
+// object (LP_ functions: chest, switch, ladder...), where switching the controlled character in the
+// middle breaks the action. Fishing alone stays with the leader. 0xFFFF = no event.
+constexpr uint16_t kObject = 20, kObjectOpen = 21;
+bool IsScene(uint16_t eventKind, const char* function);
 
 }  // namespace rules

@@ -237,4 +237,49 @@ uint16_t EventKind() {
   return field ? *reinterpret_cast<uint16_t*>(field + kFieldEventKind) : rules::kNone;
 }
 
+std::string EventFunction() {
+  auto* name = static_cast<char*>(FieldObject()) + kFieldScriptName;
+  return FieldObject() && Readable(name, 0x30) ? std::string(name, strnlen(name, 0x2F)) : std::string();
+}
+
+bool ObjectInReach::operator==(const ObjectInReach& o) const {
+  return !strcmp(name, o.name) && offered == o.offered && balloon == o.balloon && free == o.free && held == o.held &&
+         scriptRuns == o.scriptRuns && person == o.person && mode == o.mode && (visible == 1.0f) == (o.visible == 1.0f);
+}
+
+bool FindObjectInReach(ObjectInReach& out) {
+  auto* field = static_cast<uint8_t*>(FieldObject());
+  if (!field || !Readable(field + kFieldPoints, 0x10) || !Readable(field + kFieldScriptRuns, 4) || !Readable(field + kFieldBalloon, 2)) return false;
+  auto* me = *reinterpret_cast<uint8_t**>(field + kFieldPlayer);
+  const uint32_t n = *reinterpret_cast<uint32_t*>(field + kFieldPoints);
+  auto** points = *reinterpret_cast<uint8_t***>(field + kFieldPoints + 8);
+  if (!me || !Readable(me + kActorPosition, 12) || !Readable(me + kActorVisible, 4) || !Readable(me + kActorState, 2) || !n || n > 0x800 ||
+      !Readable(points, n * sizeof(void*)))
+    return false;
+  const auto* at = reinterpret_cast<const float*>(me + kActorPosition);
+  float best = 1e9f;
+  uint32_t found = n;
+  for (uint32_t i = 0; i < n; ++i) {
+    if (!points[i] || !Readable(points[i], 0x78) || !(points[i][0x6C] & 1)) continue;
+    const auto* p = reinterpret_cast<const float*>(points[i] + 0x40);
+    const float radius = *reinterpret_cast<const float*>(points[i] + 0x68), dx = at[0] - p[0], dy = at[1] - p[1], dz = at[2] - p[2];
+    const float d = dx * dx + dy * dy + dz * dz;
+    if (dy > -2.0f && dy < 2.0f && d < radius * radius && d < best) best = d, found = i;
+  }
+  if (found == n) return false;
+  out = {};
+  for (int k = 0; k < 31 && points[found][0x20 + k] >= 32 && points[found][0x20 + k] < 127; ++k) out.name[k] = static_cast<char>(points[found][0x20 + k]);
+  out.type = *reinterpret_cast<uint16_t*>(points[found] + 0x6E);
+  out.offered = *reinterpret_cast<uint16_t*>(field + kFieldNearPoint) == found;
+  out.balloon = (*reinterpret_cast<uint16_t*>(field + kFieldBalloon) & 3) == 1;
+  out.free = field[kFieldFree] != 0;
+  out.held = field[kFieldHeld] != 0;
+  out.scriptRuns = *reinterpret_cast<uint32_t*>(field + kFieldScriptRuns) != 0;
+  out.person = *reinterpret_cast<uint16_t*>(field + kFieldNearChar);
+  out.state = *reinterpret_cast<uint16_t*>(me + kActorState);
+  out.mode = *reinterpret_cast<uint32_t*>(Obj() + kOffMode);
+  out.visible = *reinterpret_cast<float*>(me + kActorVisible);
+  return true;
+}
+
 }  // namespace game

@@ -65,6 +65,20 @@ uint16_t ControlledCharId();  // same, read from the controlled model
 
 // Kind of the running map event (rules::IsScene), 0xFFFF when there is none.
 uint16_t EventKind();
+std::string EventFunction();  // script function running on the map, "" when there is none
+
+// The object (chest, item, door...) within reach of the controlled character, and what the game makes of it.
+struct ObjectInReach {
+  char name[32];
+  uint16_t type;
+  bool offered, balloon;  // the button works when both are true
+  bool free, held, scriptRuns;
+  uint16_t person, state;
+  uint32_t mode;
+  float visible;
+  bool operator==(const ObjectInReach& o) const;
+};
+bool FindObjectInReach(ObjectInReach& out);
 
 // === kits.cpp: what the mod gives (docs/EQUIPEMENT-DES-PERSONNAGES.md) =====================
 

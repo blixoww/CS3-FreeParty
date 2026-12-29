@@ -48,12 +48,29 @@ struct ScreenActors {
 };
 constexpr ScreenActors kScreens[] = {{0x5A720, 0x4C, 0xFFFFFFFF}, {0x5A740, 0xEE0, 0xFFFFFFFF}, {0x5A748, 0x50, 0}};
 constexpr uint32_t kFieldEnd = 0x5AF00;
+// Chests, things to pick up, doors...: "look points" { char name[], +40 position, +68 radius, +6C flags
+// (1 = active), +6E type (4 = chest) }. The nearest one is offered with a balloon; the button works
+// only while the balloon shows (0x1402BE540, then 0x1402E1580).
+constexpr uint32_t kFieldPoints = 0x39E78;     // u32 count, then point*[] at +8
+constexpr uint32_t kFieldScriptName = 0x3A824; // char[], function the map script was started with
+constexpr uint32_t kFieldScriptRuns = 0x3A86C; // u32
+constexpr uint32_t kFieldBalloon = 0x5A630;    // u16: 1 = placed, 2 = hidden
+constexpr uint32_t kFieldNearChar = 0x5A690;   // u16 id of the person offered, 0xFFFF = nobody
+constexpr uint32_t kFieldNearPoint = 0x5A694;  // u16 index of the point offered, 0xFFFF = none
+constexpr uint32_t kFieldFree = 0x5ADEC;       // u8: 0 while an attack animation holds the character
+constexpr uint32_t kFieldHeld = 0x5AE22;       // u8
 
 // --- actor ---
 constexpr uint32_t kActorCharId = 0x7D8;  // u16
 constexpr uint32_t kActorKind = 0x7DC;    // u8, 1 = created for the party
 constexpr uint32_t kActorClips = 0x820;      // loaded animations: node { next, -, clip }, clip + 0x40 = name
 constexpr uint32_t kActorAttached = 0x828;   // u32: models attached to it (weapon...)
+constexpr uint32_t kActorEffects = 0x940;    // effects loaded by its script, by number from kActorFirstEffect
+constexpr uint32_t kActorFirstEffect = 128, kActorEffectCount = 32;
+constexpr uint32_t kHitEffectId = 157;       // HIT in tools/enemy_anim.py; the charged one follows
+constexpr uint32_t kActorPosition = 0x364;   // 3 floats
+constexpr uint32_t kActorVisible = 0x610;    // float: 1 = fully drawn; the game offers no object below that
+constexpr uint32_t kActorState = 0x1A54;     // u16: 0x64 running, 0x66 attacking, 0x67 putting the weapon away
 constexpr uint32_t kMaxActors = 0x400;
 
 constexpr uint16_t kEmptySlot = 9999;
