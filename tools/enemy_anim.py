@@ -12,7 +12,7 @@ def playing(clip): return [0x1C, (0x7A, 2, ME, clip), 1]
 def squat(bit): return [0x1C, (0xB4,), 0, bit, 0x0A, 1]
 
 # Clips qu'un membre possede et que les fonctions ci-dessous (ou celles du jeu) jouent.
-FIELD = "WAIT WAIT1 WALK RUN SQUAT SQUATa FALL LAND IDLE DISARM LADDER_START LADDER_UP LADDER_END".split()
+FIELD = "WAIT WAIT1 WALK RUN STOP_RUN STOP_DASH BTL_STOP_RUN BTL_STOP_DASH SQUAT SQUATa FALL LAND IDLE DISARM LADDER_START LADDER_UP LADDER_END".split()
 BATTLE = "BTL_ITEM BTL_FRONTSTEP BTL_BACKSTEP BTL_MOVE BTL_WALK BTL_ARIA BTL_ARTS BTL_ARTSa BTL_ARTSb".split()
 RIDE = ("HORSE HORSE_WALK HORSE_RUN HORSE_DASH HORSE_STOP HORSE_TURN_R HORSE_TURN_L BIKE_WAIT BIKE_WAIT_L BIKE_RUN BIKE_TILT "
         "BIKE_TILT_R BIKE_TILT_L BIKE_BACK BIKE_BACK_START BIKE_BACK_END BIKE_HANDLE_WAIT BIKE_HANDLE BIKE_SIDE_WAIT BIKE_SIDE_RUN").split()
@@ -76,9 +76,17 @@ def build(e, have, voices):
     if new("AniBtlLoad"):
         x.unless(LIGHT, "charge"); x.ret(); x.label("charge"); x.ins(0x2F, 6, ME, 256); x.ret()
     # --- repos : arme rangee hors combat
+    # Le registre 6 dit d'ou l'on vient (1 course, 2 sprint, pose par gait) : comme les membres, le
+    # personnage freine avant de se tenir debout. Sans cela il passait d'un coup a la pose de repos.
     new("AniWait", True)
-    x.call("SpringOn"); x.ins(0x80, 0.2); x.unless(IN_BATTLE_STANCE, "repos"); x.ins(0x04, OWN, "AniWait_org"); x.ret()
-    x.label("repos"); x.call("EraseEquip"); reset(6, 7); x.ins(0x04, OWN, "AniWait_org"); x.ret()
+    def brake(prefix):
+        for state, clip, blend in ((1, "STOP_RUN", 0.15), (2, "STOP_DASH", 0.1)):
+            x.unless(work_is(6, state), prefix + clip); reset(6); x.ins(0x80, blend)
+            if state == 2: x.ins(0xAD, 2, 0.1)
+            x.clip(prefix + clip); x.clip_end(); x.label(prefix + clip)
+    x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "repos"); x.call("ShowEquip"); brake("BTL_")
+    x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWait_org"); x.ret()
+    x.label("repos"); x.call("EraseEquip"); brake(""); reset(6, 7); x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWait_org"); x.ret()
 
     # --- deplacements
     # Course et sprint : sa propre foulee, jouee plus ou moins vite. Celle d'un autre personnage se
@@ -93,7 +101,7 @@ def build(e, have, voices):
         x.label("main"); x.clip("RUN", 1)
         x.label("suite"); x.speed(speed); x.work(6, state); x.clip_end(); x.ret()
     gait("AniRun", 1, 1.2, True); gait("AniDash", 2, 1.55, False)
-    new("AniWalk", True); x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWalk_org"); x.ret()
+    new("AniWalk", True); reset(6); x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWalk_org"); x.ret()
     if new("AniBack"):
         x.ins(0x80, 0.2); x.clip("WALK", 1, 0, -2.0, -1 / 30, -1 / 30, -1 / 30, mid=1)
         x.wait(166); reset(6, 7); x.clip_end(); x.ret()
