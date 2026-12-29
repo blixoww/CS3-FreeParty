@@ -119,3 +119,28 @@ peut-être. Les 12 places libres (28 à 39) étant prises, il faudra aussi déci
   civile. Cold Steel III (`falcom.co.jp/sen3`) : Siegfried, Victor, Ines, Ennea, dont la citation imprimée
   a été effacée (retouche visible à la hanche de Victor). Wallace n'y est pas.
 - Ces dessins appartiennent à Falcom : le dossier `images/` n'est pas versionné ni mis dans l'installateur.
+
+## Déplacement en combat, coups, objets (29/12/2026)
+
+- **Déplacement en combat** : la marche commune (`btlcom.AniBtlMove`) joue `BTL_DASH` pour un membre de
+  l'équipe, clip que dix des douze ennemis n'ont pas. Le mod envoie leurs appels à `AniBtlPace`, qui joue
+  leur propre `BTL_MOVE`. Leurs attaques spéciales qui s'approchent de la cible sont corrigées aussi.
+- **Attaque de terrain sans coup** : ce qui assomme un monstre ou casse une caisse est un élément
+  « hit » de l'effet visuel. Huit ennemis n'en ont pas, et celui de Rufus est éteint. Leur attaque lance
+  maintenant en plus `atk951_0.eff`, un effet du jeu qui ne contient presque que cela. Deux graphies de son
+  nom donnent deux copies privées, réglées en mémoire (`src/hiteffect.cpp`) : normale et chargée. Les
+  tireurs (Siegfried, McBurn, Campanella) en posent trois, jusqu'à 6,5 m.
+- **Fonctions ajoutées** : `AniEv...` (marche, course, saut, objet, victoire, cheval...), mini-jeux, pluie.
+- **Coffres et autres objets** : cause trouvée grâce au journal de l'essai avec Shirley. Le mod rendait la
+  main à Rean au début de tout événement qu'il prenait pour une scène. Or se servir d'un objet (coffre,
+  interrupteur, échelle...) est un événement de type 20 : Rean n'étant pas devant le coffre, il restait
+  fermé. Le personnage garde maintenant la main (types 20 et 21). La pêche reste au personnage de
+  l'histoire, ainsi que les vraies scènes, même lancées par un interrupteur.
+- **À-coup à l'arrêt de la course** : le freinage emprunté finit dans la pose de repos du membre qui le
+  prête, à 9 à 29 degrés de celle de l'ennemi en moyenne (0 pour un membre). Le personnage glisse
+  maintenant vers sa propre pose après 0,25 s de freinage, en 0,5 s. Même chose en garde. Au premier essai
+  ce fondu n'avait pas lieu : `AniWait` et `AniWalk` rejoignaient la fonction d'origine par `04`, qui efface
+  la durée du fondu. Elles l'appellent maintenant (`02`), et `check_scripts.py` refuse l'ancien enchaînement.
+
+Vérifié hors du jeu seulement ; à essayer : un déplacement en combat, un coup sur un monstre, une caisse,
+un coffre, une borne de soin, un arrêt de course.

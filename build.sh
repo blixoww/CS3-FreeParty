@@ -12,7 +12,7 @@ F="-std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers -DUNICODE -D_UNI
 mkdir -p dist build
 "$CXX" $F -DWIN32_LEAN_AND_MEAN -DNOMINMAX -shared -Wl,--kill-at -o dist/xinput9_1_0.dll src/*.cpp -luser32 -lgdi32 -lkernel32 &
 "$CXX" $F -DWIN32_LEAN_AND_MEAN -Isrc -o dist/tests.exe tests/tests.cpp src/rules.cpp src/config.cpp src/patch.cpp src/log.cpp src/game.cpp \
-  src/aniscript.cpp src/enemies_data.cpp -luser32 &
+  src/aniscript.cpp src/hiteffect.cpp src/enemies_data.cpp -luser32 &
 wait -n; wait -n
 # Portrait and icon of the installer.
 echo 'IDI_APP ICON "assets/custom.ico"' > build/icon.rc

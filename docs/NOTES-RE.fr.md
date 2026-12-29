@@ -39,11 +39,13 @@ qui dit si un combat a lieu (0 = non, 1 à 11 = phases).
 type n'est pas 1 : le mod n'ajoute donc jamais un personnage que la scène a déjà posé sur la carte.
 Drapeau de jeu `0x309` levé : seul le meneur est créé.
 
-**Scène en cours** : `+0x5A6C8` (u16), `0xFFFF` au repos. L'instruction de script `0x3D` (« début »)
-y écrit le type de scène, `0x81` (« fin ») le remet à `0xFFFF`. Observé dans le jeu lancé, y compris
+**Scène en cours** : `+0x5A6C8` (u16), `0xFFFF` au repos. L'instruction de script `0x20` (« début »)
+y écrit le type de scène, `0x21` (« fin ») le remet à `0xFFFF`. Observé dans le jeu lancé, y compris
 pour un combat scénarisé, qui se déroule **à l'intérieur** de la scène. Comptage sur tous les
-scripts : types 0 et 10 à 21 = scènes (`EV_`, `QS_`, `SB_`) ; type 4 = gestes du joueur
-(`EV_DoJump`, changement de tenue).
+scripts : 0 = scènes (`EV_`, `QS_`, `SB_`), 10 et 11 = dialogues, 4 = gestes du joueur (`EV_DoJump`,
+changement de tenue), 20 et 21 = objets (`LP_…`, coffre générique `LP_tbox`) et pêche. Fonction lancée
+par la carte : `F+0x3A824`. Changer de personnage pendant un événement 20 fait perdre l'objet visé
+(`F+0x5A694`) : le coffre ne s'ouvrait pas.
 
 `G+0x368C` résume le mode : `0x2` scène, `0x10` menu ouvert, `0x80` combat ou scène.
 
@@ -63,7 +65,18 @@ Tous les hommes partagent les animations `C_CHRX00_*`, toutes les femmes `C_CHRX
 script sont deux champs séparés dans `t_name`. Un modèle sans animations de combat peut donc
 recevoir le script d'un autre personnage. **Pas encore essayé en jeu.**
 
+### Fermeture du jeu (bug du jeu, pas du mod)
+
+`0x1406C5AE0` ferme le verrou global `G+0x28` (`0x1406C5B27`), puis détruit la carte et les effets ; chaque
+modèle détruit attend ce verrou (`0x1400EB0BB`) si `[0x140A85430]` n'est pas nul. Le numéro fermé ayant pu
+être réattribué, l'attente peut ne jamais finir : le jeu se fige en quittant. Vu dans un processus bloqué. Le
+mod met `[0x140A85430]` à zéro au début de la fermeture, comme le jeu quand il change de carte (`0x1402C5E6F`).
+
 ### Appels de fonctions
+
+`04` (rejoindre une fonction) remet le script à zéro (`0x14019A3F0`), durée du fondu réglée par `80` comprise ;
+`02` (appeler) la garde. Aucun script du jeu n'enchaîne `80` puis `04`.
+
 
 Instructions `02`, `04`, `1E` et `AE` : le code qui précède ou suit le nom dit où chercher la fonction,
 **11 (0x0B)** le script du personnage, **19 (0x13)** `btlcom`, **21 (0x15)** `sound`. `sen.py` les affiche en
@@ -102,6 +115,22 @@ Listes `{u32 nombre, u32 pas à nous, T* données}` ; textes = pointeurs, bit 0 
 
 Scripts d'animation : chargés par `0x1403CA410`, donnés à un acteur par `0x14025E310` ; id du
 personnage à `acteur + 0x7D8`. `tools/anim.py` relit et réécrit à l'identique les 17555 fonctions.
+
+### Coup de l'attaque de terrain
+
+Effets chargés d'un acteur : `+0x940`, un pointeur par numéro de 128 à 159. Effet : nom `+0`, nombre
+d'éléments `+0x30`, liste `+0x38`. Élément (0x270 octets) : `+0x34` bit 4 = porte un coup ; pistes
+{nombre, clés de 0x30 octets} : taille `+0x128`, couleur `+0x148` ; fiche du coup `+0x228` {u16 forme, u16
+genre (1000 = chargé), 2 flottants, u32 drapeaux (0x80 = touche)}. Traitement : `0x1402B03F0`. Le chargeur
+(`0x1402962D0`) partage une copie par nom, majuscules comprises.
+
+### Objets à portée
+
+Recherche du plus proche `0x1402BE540`, bouton `0x1402E1580`. Points : `F+0x39E78` (nombre), `F+0x39E80`
+(liste) ; point : nom `+0`, position `+0x40`, rayon `+0x68`, drapeaux `+0x6C` (1 = actif), type `+0x6E`
+(4 = coffre). Proposé : `F+0x5A694`. Il faut `F+0x5AE22` = 0, personne à portée (`F+0x5A690`), le personnage
+entièrement visible (`acteur+0x610` = 1) et la bulle `F+0x5A610` affichée (cachée si un monstre est proche ou
+si `F+0x5ADEC` = 0).
 
 ## Images
 `assets.pka` : `u32 0x7FF7CF0D`, `u32 n`, paquets (nom[32], `u32 k`, k × {nom[64], empreinte[32]}),

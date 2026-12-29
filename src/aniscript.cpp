@@ -62,6 +62,11 @@ std::vector<uint8_t> Extend(const uint8_t* script, const enemies::Enemy& e) {
   while (U32(script + clips + oldClips * kClipRecord)) ++oldClips;
 
   std::vector<uint8_t> out(script, script + size);
+  // The game's shared battle walk plays, for a party member, a clip these enemies do not have: their
+  // calls to it (function 0x13 = shared script, 0x0B = own) go to our AniBtlPace, a name as long.
+  static const char kShared[] = "\x02\x13" "AniBtlMove", kOwn[] = "\x02\x0B" "AniBtlPace";
+  for (size_t i = 0x20; i + sizeof(kShared) <= size; ++i)
+    if (!memcmp(&out[i], kShared, sizeof(kShared))) memcpy(&out[i], kOwn, sizeof(kOwn));
   // Our functions, after the script; the addresses they hold are relative to their start.
   const uint32_t code = static_cast<uint32_t>(Align4(size));
   out.resize(code);

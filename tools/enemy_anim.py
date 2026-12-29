@@ -9,6 +9,12 @@ IN_BATTLE_STANCE = [0x1C, (0x35, 2, ME, 0), 0, 16, 0x0A, 1]   # etat de l'acteur
 LIGHT = [0x1C, (0x33, 0x87), 1]   # chargement allege : seulement la pose de repos
 def work_is(n, v): return [0x1F, n, 0, v, 0x02, 1]
 def playing(clip): return [0x1C, (0x7A, 2, ME, clip), 1]
+# Le coup de l'attaque de terrain. Assommer un monstre ou casser une caisse, c'est un element d'effet qui
+# le fait ; ceux des ennemis n'en ont pas (ou eteint). Celui-ci ne contient que cela, avec un petit eclat.
+# Demande sous deux graphies : le jeu en garde une copie par graphie, que le mod regle en memoire
+# (src/hiteffect.cpp) : eclat invisible, taille fixe, et la seconde frappe comme une attaque chargee.
+HIT, HIT_CHARGED = 157, 158
+HIT_EFFECTS = [(HIT, "battle/Atk951_0.eff"), (HIT_CHARGED, "battle/ATK951_0.eff")]
 def squat(bit): return [0x1C, (0xB4,), 0, bit, 0x0A, 1]
 
 # Clips qu'un membre possede et que les fonctions ci-dessous (ou celles du jeu) jouent.
@@ -60,7 +66,7 @@ def build(e, have, voices):
     # --- creation du personnage : ses clips de combat, ses effets, son arme
     def load(weapon):
         x.ins(0x2F, 6, ME, 256)
-        for i, f in e.effects: x.ins(0x32, 0x0B, ME, i); x.ins(0x32, 0x0A, ME, i, f)
+        for i, f in e.effects + HIT_EFFECTS: x.ins(0x32, 0x0B, ME, i); x.ins(0x32, 0x0A, ME, i, f)
         for model, point, on in e.extra if weapon else ():
             x.ins(0x31, 0, model); x.ins(0x30, 0, ME, model, point, *[0.0] * 6, 1.0, 1.0, 1.0)
             x.ins(0x2A, 0, ME, "", point, on); x.ins(0x76, ME, point, "equip", 256, 0.0, -1.0, -1.0, -1.0)
@@ -78,15 +84,21 @@ def build(e, have, voices):
     # --- repos : arme rangee hors combat
     # Le registre 6 dit d'ou l'on vient (1 course, 2 sprint, pose par gait) : comme les membres, le
     # personnage freine avant de se tenir debout. Sans cela il passait d'un coup a la pose de repos.
+    # Le clip de freinage est celui d'un membre et finit dans la pose de repos de CE membre (9 a 29 degres
+    # d'ecart en moyenne) : joue jusqu'au bout, il etait suivi d'un a-coup. On glisse donc vers sa propre
+    # pose pendant que le freinage bouge encore.
+    # L'original est appele (02), pas rejoint (04) : 04 remet le script a zero (0x14019A3F0), duree du
+    # fondu (80) comprise, et la pose de repos arrivait d'un coup.
     new("AniWait", True)
-    def brake(prefix):
+    def brake(prefix, *more):
         for state, clip, blend in ((1, "STOP_RUN", 0.15), (2, "STOP_DASH", 0.1)):
             x.unless(work_is(6, state), prefix + clip); reset(6); x.ins(0x80, blend)
             if state == 2: x.ins(0xAD, 2, 0.1)
-            x.clip(prefix + clip); x.clip_end(); x.label(prefix + clip)
+            x.clip(prefix + clip); x.wait(250); reset(*more); x.ins(0x80, 0.5); x.call("AniWait_org"); x.ret()
+            x.label(prefix + clip)
     x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "repos"); x.call("ShowEquip"); brake("BTL_")
-    x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWait_org"); x.ret()
-    x.label("repos"); x.call("EraseEquip"); brake(""); reset(6, 7); x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWait_org"); x.ret()
+    x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
+    x.label("repos"); x.call("EraseEquip"); brake("", 7); reset(6, 7); x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
 
     # --- deplacements
     # Course et sprint : sa propre foulee, jouee plus ou moins vite. Celle d'un autre personnage se
@@ -101,7 +113,7 @@ def build(e, have, voices):
         x.label("main"); x.clip("RUN", 1)
         x.label("suite"); x.speed(speed); x.work(6, state); x.clip_end(); x.ret()
     gait("AniRun", 1, 1.2, True); gait("AniDash", 2, 1.55, False)
-    new("AniWalk", True); reset(6); x.ins(0x80, 0.2); x.ins(0x04, OWN, "AniWalk_org"); x.ret()
+    new("AniWalk", True); reset(6); x.ins(0x80, 0.2); x.call("AniWalk_org"); x.ret()
     if new("AniBack"):
         x.ins(0x80, 0.2); x.clip("WALK", 1, 0, -2.0, -1 / 30, -1 / 30, -1 / 30, mid=1)
         x.wait(166); reset(6, 7); x.clip_end(); x.ret()
@@ -124,7 +136,12 @@ def build(e, have, voices):
     if new("AniResetWorkRun"): x.work(6, 0); x.ret()
     if new("AniNPCWaitMotionLoad"): x.ret()
 
-    # --- attaque sur le terrain : l'effet pose dans l'emplacement 2 est ce qui touche
+    # --- attaque sur le terrain : l'effet de l'ennemi pour l'oeil, le coup lui-meme dans l'emplacement 2
+    def blow(charged):
+        # Une sphere devant soi, comme les membres ; un tireur en pose trois, de plus en plus loin.
+        for i, far in enumerate((0.5, 3.5, 6.5) if h.shot else (0.5,)):
+            if i: x.wait(66)
+            x.ins(0x32, 0x0C, ME, HIT_CHARGED if charged else HIT, ME, 35, "", 0.0, 1.0, far, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2)
     def swing(speed, dash):
         reset(6, 7)
         if not dash: place()
@@ -137,8 +154,9 @@ def build(e, have, voices):
         x.voice(*attack[:3])
         if h.effect_at: x.wait(h.effect_at / speed)
         if h.shot: x.ins(0x32, 0x17, ME, 2, 8.0)
-        strike(2); x.sound(4020); x.ins(0x36, 0x0A, 0.0, 0.1, 1.0, 30, 100, 30, 0, 0, 0)
-        x.wait(max(100, (h.hit_at - h.effect_at) / speed) + 100); x.ins(0x41, ME, 1)
+        strike(3); x.sound(4020); x.ins(0x36, 0x0A, 0.0, 0.1, 1.0, 30, 100, 30, 0, 0, 0)
+        if h.hit_at > h.effect_at: x.wait((h.hit_at - h.effect_at) / speed)
+        blow(dash); x.wait(200); x.ins(0x41, ME, 1)
         x.ins(0xAD, 1, 1); x.wait(300); x.ins(0xAD, 0, 1); x.call("BtlDefaultFace"); x.clip_end()
         x.clip("BTL_WAIT", 1, 1, 0.2, -1 / 30, -1 / 30, 0.0); x.ret()
     if new("AniFieldAttack"): swing(h.speed, False)
@@ -170,6 +188,11 @@ def build(e, have, voices):
     if new("OnChangeSkin"):   # le jeu vient de retirer clips et arme
         load(True); x.unless(IN_BATTLE_STANCE, "range"); x.ret(); x.label("range"); x.call("EraseEquip"); x.ret()
 
+    # La marche en combat est commune (btlcom) : elle joue BTL_DASH pour un membre de l'equipe, clip que ces
+    # ennemis n'ont pas ; ils glissaient sans bouger. Le mod envoie ici leurs appels a cette fonction.
+    if new("AniBtlPace"):
+        x.clip("BTL_MOVE" if "BTL_MOVE" in e.clips else "BTL_MOVE1", 1, 0, 0.2); x.ins(0x33, 0x34); x.call("AniBtlWait"); x.ret()
+
     # --- combat : victoire, niveau, objet, changement de membre
     if new("AniBtlWin"):
         x.ins(0x36, 0); camera(-26.0, 6.0, 3.9 * y, 0.98 * y); x.ins(0x36, 5, 2, 2.6 * y, 600); place()
@@ -189,7 +212,7 @@ def build(e, have, voices):
         level_up(); x.ret()
     if new("AniBtlItem"):
         x.ins(0x33, 2, 255, ME); x.ins(0x36, 0); x.ins(0x33, 0x47); x.ins(0x33, 0x48, ME); x.ins(0x33, 0x46, 0.25, 6.0, 15.0)
-        x.call("AniBtlMove", where=BTLCOM); x.ins(0x33, 0x3C, ME, TARGET, 0.0, 0.5); x.wait(300)
+        x.call("AniBtlPace"); x.ins(0x33, 0x3C, ME, TARGET, 0.0, 0.5); x.wait(300)
         x.clip("BTL_ITEM", 0, 0, 0.2); x.wait(533); x.ins(0x2A, 0, ME, "", "L_arm_point", 0); x.wait(666)
         x.effect(1015, ME, 3, "NODE_L_ARM", 255); x.sound(35712); x.wait(333); x.call("BtlDefaultFace"); x.clip_end()
         x.ins(0x2A, 0, ME, "", "L_arm_point", 1); x.clip("BTL_WAIT", 1, 0, 0.2); x.wait(300)
@@ -268,6 +291,35 @@ def build(e, have, voices):
                        ("SideRun", "SIDE_RUN", 1)):
         if new("AniBike" + n): x.call("EraseEquip"); x.call("SpringOff"); x.clip("BIKE_" + c, loop); x.clip_end(); x.ret()
     if new("AniBikeBack"): x.call("SpringOff"); x.clip("BIKE_BACK_START"); x.clip_end(); x.clip("BIKE_BACK", 1, 0, 0.2); x.clip_end(); x.ret()
+
+    # --- memes actions, demandees par une scene ou un mini-jeu
+    def act(name, *clips, speed=0, spring=True):
+        """(clip, boucle, fondu)... : chacun jusqu'au bout, sauf le dernier s'il tourne en boucle."""
+        if not new("AniEv" + name): return
+        if not spring: x.call("SpringOff")
+        for clip, loop, blend in clips:
+            x.clip(clip, loop, 0, blend)
+            if speed: x.speed(speed)
+            if not loop: x.clip_end()
+        x.clip_end(); x.ret()
+    stand, ready, move = ("WAIT", 1, 0.2), ("BTL_WAIT", 1, 0.2), "BTL_MOVE" if "BTL_MOVE" in e.clips else "BTL_MOVE1"
+    act("Wait", stand); act("Walk", ("WALK", 1, 0.2)); act("Run", ("RUN", 1, 0.2), speed=1.2); act("Dash", ("RUN", 1, 0.2), speed=1.55)
+    act("BtlDash", (move, 1, 0.2), speed=1.5); act("Fall", ("FALL", 1, 0.2)); act("Land", ("LAND", 0, 0.05), stand)
+    act("Idle", ("IDLE", 0, 0.2), stand); act("Item", ("BTL_ITEM", 0, 0.2), ready)
+    act("FrontStep", ("BTL_FRONTSTEP", 0, 0.2), ready); act("BackStep", ("BTL_BACKSTEP", 0, 0.2), ready)
+    act("HorseWait", ("HORSE", 1, 0.2), spring=False); act("HorseStop", ("HORSE_STOP", 0, 0.2), ("HORSE", 1, 0.2), spring=False)
+    for n in ("Walk", "Run", "Dash"): act("Horse" + n, ("HORSE_" + n.upper(), 1, 0.2), spring=False)
+    for n, c in (("Right", "R"), ("Left", "L")): act("HorseTurn" + n, ("HORSE_TURN_" + c, 0, 0.2), ("HORSE", 1, 0.2), spring=False)
+    if new("AniEvSquat"): x.ins(0x04, OWN, "AniSquat"); x.ret()
+    if new("AniEvFieldAttackEnd"): x.ins(0x04, OWN, "AniFieldAttackEnd"); x.ret()
+    if new("AniEvWin"): x.clip(e.win[0][0], 0, 0, 0.2); x.clip_end(); x.clip(e.win[1][0], 1, 1, e.win[1][2]); x.ret()
+    if new("AniEvLevelUp"): level_up(); x.ret()
+    for n, bit in (("Ani_MG_", 32), ("Ani_SC_", 16)):
+        if new(n + "Load"): x.ins(0x2F, 6, ME, bit); x.ret()
+        if new(n + "Release"): x.ins(0x2F, 7, ME, bit); x.call("SpringOn"); x.ret()
+    for n in ("AniStartRainMode", "AniEndRainMode"):
+        if new(n): x.ins(0x04, OWN, "AniWait"); x.ret()
+    if new("AniBtlLevelUpVoice"): x.voice(voices["AniBtlStart"][0]); x.ret()
 
     # --- reglages de deplacement : les memes valeurs pour tous les membres
     if new("FieldMonsterData"): x.b += bytes.fromhex("00000000640068010000803f0000004000000041000000410000803f01000000")

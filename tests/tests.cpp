@@ -4,12 +4,14 @@
 #include <cstdio>
 #include <cstring>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "aniscript.h"
 #include "characters.h"
 #include "config.h"
 #include "enemies.h"
+#include "hiteffect.h"
 #include "patch.h"
 #include "rules.h"
 
@@ -143,6 +145,48 @@ void Enemies(const char* game, const char* out) {
   }
 }
 
+// The blow of the field attack: an effect as the game loads it, from the game's own file.
+static void HitEffect(const char* game) {
+  static uint8_t effect[0x48], root[0x270], hit[0x270], scale[4 * 0x30], colour[0x30], record[0x20];
+  static uint8_t* elements[] = {root, hit};
+  const auto put = [](uint8_t* p, uint32_t at, auto v) { memcpy(p + at, &v, sizeof(v)); };
+  const auto real = [](const uint8_t* p, uint32_t at) { float f; memcpy(&f, p + at, 4); return f; };
+  const auto make = [&](const char* name) {
+    memset(effect, 0, sizeof(effect));
+    strcpy(reinterpret_cast<char*>(effect), name);
+    strcpy(reinterpret_cast<char*>(root), "particle0");
+    strcpy(reinterpret_cast<char*>(hit), "hit");
+    put(effect, 0x30, uint32_t{2}), put(effect, 0x38, &elements[0]);
+    put(root, 0x128, uint32_t{4}), put(root, 0x130, &scale[0]), put(root, 0x148, uint32_t{1}), put(root, 0x150, &colour[0]);
+    put(hit, 0x34, uint32_t{5}), put(hit, 0x228, &record[0]);
+    for (int i = 0; i < 4; ++i) put(scale, i * 0x30, 0.2f), put(scale, i * 0x30 + 32, 0.1f * i);
+    put(colour, 12, 1.0f), put(record, 2, uint16_t{0}), put(record, 0xC, uint32_t{0x80});
+  };
+  using hiteffect::Dress;
+  using hiteffect::Result;
+  make("atk951_0.eff");  // the scene's own copy
+  CHECK(Dress(effect) == Result::kNotOurs && real(colour, 12) == 1.0f);
+  make("Atk951_0.eff");
+  CHECK(Dress(effect) == Result::kDressed && Dress(effect) == Result::kAlready);
+  CHECK(real(colour, 12) == 0.0f && real(scale, 0x30) == 1.0f && real(scale, 0x30 + 32) == 0.1f);
+  CHECK(record[2] == 0 && record[0xC] == 0x80);
+  make("ATK951_0.eff");
+  CHECK(Dress(effect) == Result::kDressed && Dress(effect) == Result::kAlready);
+  CHECK(record[2] == (1000 & 0xFF) && record[3] == 1000 >> 8 && record[0xC] == 0xC0);
+  hit[0x34] = 1;  // another version of the file, without its hit
+  CHECK(Dress(effect) == Result::kNotOurs);
+  CHECK(Dress(nullptr) == Result::kNotOurs);
+  if (!game) return;
+  FILE* f = fopen((std::string(game) + "/data/effects/battle/atk951_0.eff").c_str(), "rb");
+  CHECK(f != nullptr);
+  if (!f) return;
+  static uint8_t d[4096];
+  CHECK(fread(d, 1, sizeof(d), f) == 1396);
+  fclose(f);
+  CHECK(!strcmp(reinterpret_cast<char*>(d + 0x24), "particle0") && !strcmp(reinterpret_cast<char*>(d + 0x318), "hit"));
+  CHECK(d[0x34C] == 5 && d[0x554] == 0x80 && real(d, 0x470) == 4.0f);
+}
+
 int main(int argc, char** argv) {
   Enemies(argc > 1 ? argv[1] : nullptr, argc > 2 ? argv[2] : nullptr);
   Rules();
@@ -150,6 +194,7 @@ int main(int argc, char** argv) {
   Characters();
   Ini();
   Hook();
+  HitEffect(argc > 1 ? argv[1] : nullptr);
   printf("%d checks, %d failed\n", g_run, g_failed);
   return g_failed != 0;
 }

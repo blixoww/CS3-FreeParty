@@ -6,6 +6,7 @@
 #include "aniscript.h"
 #include "characters.h"
 #include "enemies.h"
+#include "hiteffect.h"
 #include "hook.h"
 #include "log.h"
 #include "portraits.h"
@@ -368,6 +369,7 @@ void Tick() {
       if (enemies::Find(id)) game::OpenQuartzSlots(id);
   if (g_actorsPending && g_snap.inGame && !game::InBattle()) UpdateActors();
   hook::RepairEnemyActors();
+  hiteffect::Update();
   portraits::UseIcons();
 
   Heartbeat();
