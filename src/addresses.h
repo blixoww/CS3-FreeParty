@@ -1,0 +1,84 @@
+#pragma once
+// Every address of ed8_3_PC.exe the mod relies on, in one place.
+// Steam build 16668702, md5 be89036e8ec0a1317f224c7b7e6770c2, 64 bits, no ASLR: the addresses
+// are absolute. Offsets inside the game's objects are in game_internal.h.
+//
+// Each function is in kCode with its first bytes: CheckVersion (game.cpp) compares them all at
+// start-up, and if any differs the mod touches nothing (another build of the exe would crash).
+// A new game function must be added here AND in kCode (tests/check_exe.py checks them offline).
+#include <cstddef>
+#include <cstdint>
+
+namespace addr {
+
+constexpr uintptr_t kGameObjectPtr = 0x140C53290;  // global pointer to the game object, "G"
+
+// --- party and field actors ---------------------------------------------------------------
+constexpr uintptr_t kIsInParty = 0x1403173F0;         // G, id (only checked: party layout)
+constexpr uintptr_t kSyncPartyActors = 0x1402CBD20;   // Field::SyncPartyActors() (hooked)
+constexpr uintptr_t kReleaseCharacter = 0x1402CB8D0;  // Field::releaseCharacter(actor)
+constexpr uintptr_t kChangeLeader = 0x1402CE950;      // Field::ChangeLeader(u16 id)
+
+// --- characters: level, stats --------------------------------------------------------------
+constexpr uintptr_t kSetLevel = 0x140329790;     // G, id, level, heal: raises only, sets the EXP
+constexpr uintptr_t kUpdateStats = 0x1402FE8E0;  // G, id: stats from level + equipment
+
+// --- inventory object (G + kOffInventory): what the story's scripts call when someone joins --
+constexpr uintptr_t kAddItem = 0x1403377A0;       // item, count, bag, sort, trophies, log
+constexpr uintptr_t kEquip = 0x140340D10;         // id, item, slot (0xFF = the item's own)
+constexpr uintptr_t kSetQuartz = 0x140340F20;     // id, item, slot
+constexpr uintptr_t kSetSlotLevel = 0x140341C00;  // id, slot, level
+constexpr uintptr_t kSlotOrder = 0x140341C40;     // id, u16 slots[9], null, null
+constexpr uintptr_t kLearnByLevel = 0x140337480;  // id, level, null
+constexpr uintptr_t kLearnCraft = 0x140337410;    // id, craft, 0
+constexpr uintptr_t kLearnOrder = 0x1403370F0;    // id, brave order
+constexpr uintptr_t kSetSCraft = 0x140340C00;     // id, S-craft used by S-Break
+
+// --- animation scripts and memory (playable enemies) ---------------------------------------
+constexpr uintptr_t kLanguage = 0x1416C0D74;          // u16: 0 = English files, else French
+constexpr uintptr_t kSetupActorScript = 0x14025E310;  // actor, script, flag (hooked)
+constexpr uintptr_t kLoadScript = 0x1403CA410;        // holder, path, kind, report -> script (hooked)
+constexpr uintptr_t kRunFunction = 0x14025A970;       // actor, function name, true: runs it in the actor's script
+constexpr uintptr_t kLoadTexture = 0x14024BBD0;       // G + kOffTextures, name, null, 0, 0xFFFF -> entry
+constexpr uintptr_t kStartMap = 0x1402C5D70;          // Field::initField(): every map, loaded saves included (hooked)
+constexpr uintptr_t kChatter = 0x14013AD60;           // G + 0x373908, kind: a random member says a line (hooked)
+constexpr uintptr_t kAlloc = 0x1404DAFA0;             // size, alignment, file, line, null
+constexpr uintptr_t kFree = 0x1404DAF70;              // pointer
+
+// --- diagnostics ----------------------------------------------------------------------------
+constexpr uintptr_t kDebugPrintf = 0x1404DAE30;  // (level, fmt, ...), replaced if GameDebugLog=1
+
+struct Signature {
+  uintptr_t address;
+  const char* bytes;
+  size_t size;
+};
+
+inline constexpr Signature kCode[] = {
+    {kIsInParty, "\x44\x8B\x81\x20\xE2\x34\x00\x33\xC0\x45\x85\xC0\x74\x15", 14},  // [rcx+0x34E220]
+    {kSyncPartyActors, "\x48\x8B\xC4\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xA8\x88\xFB\xFF\xFF", 19},
+    {kReleaseCharacter, "\x48\x85\xD2\x0F\x84\x0D\x03\x00\x00\x48\x8B\xC4\x55\x56\x57", 15},
+    {kChangeLeader, "\x66\x39\x91\xA0\xA6\x05\x00\x75\x0A\x48\x83\xB9\x48\x9F\x03\x00\x00", 17},
+    {kSetLevel, "\x66\x83\xFA\x30\x0F\x83\xE7\x00\x00\x00\x48\x89\x6C\x24\x18", 15},
+    {kUpdateStats, "\x66\x83\xFA\x30\x0F\x83\x90\x01\x00\x00\x4C\x8B\xDC\x55", 14},
+    {kAddItem, "\x40\x55\x53\x56\x57\x41\x54\x41\x56\x41\x57\x48\x8D\xAC\x24", 15},
+    {kEquip, "\x40\x53\x55\x56\x57\x41\x56\x41\x57\x48\x81\xEC\x58\x04\x00\x00", 16},
+    {kSetQuartz, "\x40\x53\x55\x56\x57\x41\x54\x41\x55\x41\x56\x41\x57\x48\x81\xEC", 16},
+    {kStartMap, "\x48\x8B\xC4\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xA8\x28\xFB\xFF\xFF", 19},
+    {kChatter, "\x48\x8B\xC4\x48\x89\x48\x08\x57\x41\x54\x41\x55\x41\x56\x41\x57", 16},
+    {kSetSlotLevel, "\x66\x83\xFA\x30\x73\x34\x66\x41\x83\xF8\x09\x73\x2D", 13},
+    {kSlotOrder, "\x66\x83\xFA\x30\x0F\x83\x54\x01\x00\x00\x41\x54\x41\x56", 14},
+    {kLearnByLevel, "\x66\x83\xFA\x30\x0F\x83\xB1\x01\x00\x00\x4C\x8B\xDC\x57", 14},
+    {kLearnCraft, "\x48\x89\x5C\x24\x08\x48\x89\x74\x24\x10\x57\x48\x83\xEC\x30\x45", 16},
+    {kLearnOrder, "\x48\x89\x5C\x24\x08\x48\x89\x6C\x24\x20\x56\x57\x41\x56\x48\x81", 16},
+    {kSetSCraft, "\x48\x89\x5C\x24\x08\x57\x48\x83\xEC\x20\x48\x8B\x0D\x7F\x26\x91", 16},
+    {kSetupActorScript, "\x40\x55\x56\x57\x41\x56\x41\x57\x48\x81\xEC\x80\x00\x00\x00", 15},
+    {kLoadScript, "\x40\x55\x56\x57\x41\x56\x41\x57\x48\x8D\xAC\x24\x60\xFC\xFF\xFF", 16},
+    {kRunFunction, "\x40\x55\x56\x57\x48\x8D\xAC\x24\xB0\xFC\xFF\xFF\x48\x81\xEC\x50\x04", 17},
+    {kLoadTexture, "\x40\x53\x55\x56\x57\x41\x54\x41\x56\x41\x57\x48\x81\xEC\x60\x04", 16},
+    {kAlloc, "\xE9\xCB\x53\x10\x00\xCC\xCC\xCC", 8},
+    {kFree, "\xE9\x2B\x53\x10\x00\xCC\xCC\xCC", 8},
+    {kDebugPrintf, "\x48\x89\x54\x24\x10\x4C\x89\x44\x24\x18\x4C\x89\x4C\x24\x20\x53\x57", 17},
+};
+
+}  // namespace addr

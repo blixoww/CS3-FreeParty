@@ -1,0 +1,51 @@
+#pragma once
+// Hook on the game's "create the party's models on the map" routine (0x1402CBD20).
+// Each time the game runs it (map load, party menus, scripts) it sees the party extended with a
+// preload list: story scenes find the characters they expect, and the field character switch
+// finds the player's members. The real party is restored right after.
+#include "game.h"
+
+namespace hook {
+
+// Patches the game code. False (and nothing patched) if the bytes are not the expected ones.
+bool InstallPartyActorHook();
+
+// A save made with enemies in the party shows their faces while its map loads, before the first
+// tick when the game resumes it at launch: their data must be there when a map starts.
+// `before` runs before each map is loaded, on the game's thread.
+bool InstallMapStartHook(void (*before)());
+
+// In battle the game picks a random member and has them say a line; it reads address 0 when that
+// member has no line in its table (the enemies). With this hook only members with one are picked.
+bool InstallChatterHook();
+
+// Diagnostics: the game's internal debug messages (normally sent nowhere) go to the log.
+bool InstallGameDebugLog();
+
+// Characters to keep loaded on every map.
+void SetPreload(const game::Party& ids);
+
+// The actor sync is running right now (on another thread, if the caller is not inside it).
+bool SyncRunning();
+
+// Runs the game's actor sync now (main thread only), e.g. right after the party changed.
+// False when there is no map (title screen, loading...).
+bool RefreshFieldActors();
+
+// Playable enemies whose model on the map has no battle animations and no weapon get them: their
+// script ran while a menu was showing characters, or the game changed their outfit. Without them
+// the battle would wait for an attack that never ends. Every tick, game thread.
+void RepairEnemyActors();
+
+// If the controlled character is not one of the active members (first 4), hands control to
+// the first member, with the game's own ChangeLeader.
+bool EnsureLeaderInParty(const game::Party& party);
+
+// Hands field control to character `id`, which must have a model on the map.
+bool ChangeLeader(uint16_t id);
+
+// Releases the party models of characters not in `keep`. Never touches scene models, the
+// controlled character or the camera target. Returns the count.
+int ReleaseActorsExcept(const game::Party& keep);
+
+}  // namespace hook
