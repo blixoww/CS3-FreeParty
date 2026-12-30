@@ -233,7 +233,99 @@ bool WriteResource(int id, const std::wstring& dest) {
 }
 
 // Error codes for the command-line (elevated) mode.
-enum Result { kOk = 0, kFailed = 1, kAccessDenied = 2, kForeignDll = 3 };
+enum Result { kOk = 0, kFailed = 1, kAccessDenied = 2, kForeignDll = 3, kNoRoom = 4, kExtras = 5 };
+
+// ---------------------------------------------------------------- files of Cold Steel IV
+//
+// A private copy of the mod has them in a folder "cs4" beside the installer (tools/cs4_pack.py), laid out like the
+// game's: nothing of Cold Steel IV has to be on this computer. Every file is new to the game, and the list says which.
+
+const wchar_t kCs4List[] = L"\\bin\\x64\\CS3FreeParty-cs4\\liste.txt";
+
+std::wstring Here() {
+  wchar_t self[MAX_PATH];
+  GetModuleFileNameW(nullptr, self, MAX_PATH);
+  std::wstring s = self;
+  return s.substr(0, s.find_last_of(L'\\'));
+}
+
+// Only names inside the game's folder.
+std::vector<std::wstring> Cs4Files(const std::wstring& root) {
+  std::vector<std::wstring> out;
+  std::istringstream list(ReadAll(root + kCs4List));
+  for (std::string line; std::getline(list, line);) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::wstring w = Utf8ToWide(line);
+    std::replace(w.begin(), w.end(), L'/', L'\\');
+    if (!w.empty() && w[0] != L'\\' && w.find(L"..") == std::wstring::npos && w.find(L':') == std::wstring::npos) out.push_back(w);
+  }
+  return out;
+}
+
+void MakeFolders(const std::wstring& root, const std::wstring& name) {
+  for (size_t p = name.find(L'\\'); p != std::wstring::npos; p = name.find(L'\\', p + 1))
+    CreateDirectoryW((root + L"\\" + name.substr(0, p)).c_str(), nullptr);
+}
+
+// Whole or not at all under its real name, even if the computer stops meanwhile.
+bool CopyWhole(const std::wstring& from, const std::wstring& to) {
+  const std::wstring tmp = to + L".tmp";
+  if (CopyFileW(from.c_str(), tmp.c_str(), FALSE) && SetFileAttributesW(tmp.c_str(), FILE_ATTRIBUTE_NORMAL) &&
+      MoveFileExW(tmp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING))
+    return true;
+  DeleteFileW(tmp.c_str());
+  return false;
+}
+
+// A portrait the mod made itself: it ends with its mark.
+bool MadeByMod(const std::wstring& path) {
+  std::ifstream f(path.c_str(), std::ios::binary);
+  char tail[64] = {};
+  return f.seekg(-64, std::ios::end) && f.read(tail, 64) && std::string(tail, 64).find("CS3FreeParty-portrait-") != std::string::npos;
+}
+
+Result InstallCs4(const std::wstring& game) {
+  const std::wstring from = Here() + L"\\cs4";
+  const auto files = Cs4Files(from), old = Cs4Files(game);
+  if (files.empty()) return kOk;  // the public installer
+  const auto has = [](const std::vector<std::wstring>& v, const std::wstring& f) { return std::find(v.begin(), v.end(), f) != v.end(); };
+  ULONGLONG size = 0;
+  for (const auto& f : files) {
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW((from + L"\\" + f).c_str(), GetFileExInfoStandard, &a)) return kExtras;  // copy of the mod not complete
+    if (!FileExists(game + L"\\" + f)) size += (static_cast<ULONGLONG>(a.nFileSizeHigh) << 32) + a.nFileSizeLow;
+    else if (!has(old, f) && !MadeByMod(game + L"\\" + f)) return kExtras;  // a file that is not ours
+  }
+  ULARGE_INTEGER room = {};
+  if (GetDiskFreeSpaceExW(game.c_str(), &room, nullptr, nullptr) && room.QuadPart < size + (64ull << 20)) return kNoRoom;
+  for (const auto& f : old)
+    if (!has(files, f)) DeleteFileW((game + L"\\" + f).c_str());
+  // The list first: the mod wants every file of it, and the uninstaller knows what to remove.
+  MakeFolders(game, kCs4List + 1);
+  if (!CopyWhole(from + kCs4List, game + kCs4List)) return GetLastError() == ERROR_ACCESS_DENIED ? kAccessDenied : kExtras;
+  for (const auto& f : files) {
+    MakeFolders(game, f);
+    if (!CopyWhole(from + L"\\" + f, game + L"\\" + f)) return kExtras;
+  }
+  return kOk;
+}
+
+// The drawings beside the installer, for the menu portraits. `put`: copied, never over the player's own;
+// else those still the same are removed.
+void Pictures(const std::wstring& game, bool put) {
+  const std::wstring from = Here() + L"\\images\\", to = Bin(game) + L"\\CS3FreeParty-images\\";
+  WIN32_FIND_DATAW fd;
+  HANDLE find = FindFirstFileW((from + L"*.png").c_str(), &fd);
+  if (find == INVALID_HANDLE_VALUE) return;
+  if (put) CreateDirectoryW(to.c_str(), nullptr);
+  do {
+    const std::wstring a = from + fd.cFileName, b = to + fd.cFileName;
+    if (put && !FileExists(b)) CopyWhole(a, b);
+    if (!put && FileExists(b) && ReadAll(a) == ReadAll(b)) DeleteFileW(b.c_str());
+  } while (FindNextFileW(find, &fd));
+  FindClose(find);
+  if (!put) RemoveDirectoryW(to.c_str());  // only if empty
+}
 
 Result DoInstall(const std::wstring& game) {
   std::wstring bin = Bin(game), dll = bin + L"\\" + kDllName, ini = bin + L"\\" + kIniName;
@@ -243,15 +335,15 @@ Result DoInstall(const std::wstring& game) {
   if (!FileExists(ini)) WriteResource(IDR_MOD_INI, ini);  // never overwrite the player's presets
   if (g_writeLang) WritePrivateProfileStringW(L"General", L"Language", LangCode(CurrentLang()), ini.c_str());
   DeleteFileW((bin + L"\\CS3FreeParty.running").c_str());
-  return kOk;
+  Pictures(game, true);
+  return InstallCs4(game);
 }
 
-// Portraits of the enemies, made by the mod in the game's image folder: they end with its mark.
-void RemovePortraits(const std::wstring& game) {
+// Portraits of the enemies and their S-craft effects, made by the mod in the game's folders: they end with its mark.
+void RemoveMade(const std::wstring& dir, const wchar_t* names) {
   static const char kMark[] = "CS3FreeParty-portrait-";  // then a version and a zero
-  const std::wstring dir = game + L"\\data\\asset\\D3D11\\";
   WIN32_FIND_DATAW fd;
-  HANDLE find = FindFirstFileW((dir + L"I_*.pkg").c_str(), &fd);
+  HANDLE find = FindFirstFileW((dir + names).c_str(), &fd);
   if (find == INVALID_HANDLE_VALUE) return;
   do {
     HANDLE f = CreateFileW((dir + fd.cFileName).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -266,28 +358,10 @@ void RemovePortraits(const std::wstring& game) {
   FindClose(find);
 }
 
-// What tools/cs4_pack.py took from Cold Steel IV: every file it wrote is in its list.
-void RemoveCs4Pack(const std::wstring& game) {
-  const std::wstring dir = Bin(game) + L"\\CS3FreeParty-cs4";
-  HANDLE f = CreateFileW((dir + L"\\liste.txt").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-  if (f == INVALID_HANDLE_VALUE) return;
-  std::string list(GetFileSize(f, nullptr) & 0xFFFFF, '\0');
-  DWORD got = 0;
-  if (!ReadFile(f, list.data(), static_cast<DWORD>(list.size()), &got, nullptr)) got = 0;
-  CloseHandle(f);
-  std::wstring line;
-  for (const char c : list.substr(0, got)) {
-    if (c != '\n') {
-      line += c == '/' ? L'\\' : static_cast<wchar_t>(static_cast<unsigned char>(c));
-      continue;
-    }
-    // Only names inside the game's folder.
-    if (!line.empty() && line.find(L"..") == std::wstring::npos && line.find(L':') == std::wstring::npos)
-      DeleteFileW((game + L"\\" + line).c_str());
-    line.clear();
-  }
-  DeleteFileW((dir + L"\\liste.txt").c_str());
-  RemoveDirectoryW(dir.c_str());
+void RemoveCs4(const std::wstring& game) {
+  for (const auto& f : Cs4Files(game)) DeleteFileW((game + L"\\" + f).c_str());
+  DeleteFileW((game + kCs4List).c_str());
+  RemoveDirectoryW((Bin(game) + L"\\CS3FreeParty-cs4").c_str());
 }
 
 Result DoUninstall(const std::wstring& game, bool removeSettings) {
@@ -296,8 +370,10 @@ Result DoUninstall(const std::wstring& game, bool removeSettings) {
     if (!IsOurDll(dll)) return kForeignDll;
     if (!DeleteFileW(dll.c_str())) return GetLastError() == ERROR_ACCESS_DENIED ? kAccessDenied : kFailed;
   }
-  RemovePortraits(game);
-  RemoveCs4Pack(game);
+  RemoveMade(game + L"\\data\\asset\\D3D11\\", L"I_*.pkg");
+  RemoveMade(game + L"\\data\\effects\\battle\\", L"cic*.eff");
+  RemoveCs4(game);
+  Pictures(game, false);
   DeleteFileW((bin + L"\\CS3FreeParty.log").c_str());
   DeleteFileW((bin + L"\\CS3FreeParty.old.log").c_str());
   DeleteFileW((bin + L"\\CS3FreeParty.running").c_str());
@@ -389,6 +465,18 @@ void Explain(Result r) {
                    L"Un autre mod utilise déjà le fichier xinput9_1_0.dll dans le dossier du jeu.\n"
                    L"Pour ne rien casser, je n'y touche pas."),
                 Title(), MB_ICONWARNING);
+  else if (r == kNoRoom)
+    MessageBoxW(g_wnd,
+                Tr(L"There is not enough room on the game's disk: free about 500 MB, then try again.",
+                   L"Il n'y a pas assez de place sur le disque du jeu : libère environ 500 Mo, puis réessaie."),
+                Title(), MB_ICONWARNING);
+  else if (r == kExtras)
+    MessageBoxW(g_wnd,
+                Tr(L"The mod is installed, but not Toval, Vita, Randy and Osborne: some files of the \"cs4\" folder\n"
+                   L"could not be copied. Copy the whole folder of the mod again, then try again.",
+                   L"Le mod est installé, mais sans Toval, Vita, Randy et Osborne : des fichiers du dossier « cs4 »\n"
+                   L"n'ont pas pu être copiés. Recopie le dossier entier du mod, puis réessaie."),
+                Title(), MB_ICONWARNING);
   else if (r != kOk)
     MessageBoxW(g_wnd,
                 Tr(L"Cannot write to the game folder.\nTry again and accept the Windows prompt.",
@@ -408,7 +496,11 @@ void OnInstall() {
                      L"Installer quand même ?"),
                   Title(), MB_YESNO | MB_ICONQUESTION) != IDYES)
     return;
+  SetStatus(Tr(L"Installing…", L"Installation en cours…"));
+  UpdateWindow(g_wnd);
+  HCURSOR cursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT));  // some 350 MB in a private copy
   Result r = DoInstall(g_gameDir);
+  SetCursor(cursor);
   if (r == kAccessDenied)
     r = RunElevated(L"/lang " + std::wstring(LangCode(CurrentLang())) + L" /install \"" + g_gameDir + L"\"");
   if (r == kOk) {

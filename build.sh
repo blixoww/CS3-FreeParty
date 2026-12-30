@@ -20,6 +20,15 @@ echo 'IDI_APP ICON "assets/custom.ico"' > build/icon.rc
 "$CXX" $F -municode -mwindows installer/installer.cpp build/installer_res.o -o dist/CS3FreeParty-Setup.exe \
   -lole32 -lshell32 -lcomctl32 -ladvapi32 -luuid -lgdi32 -lmsimg32 -ldwmapi -luser32
 bash tests/proton.sh
+# Private copy, for this player's own computers: with the Cold Steel IV files (cs4/) and the drawings (images/).
+# Both folders come from the games: never versioned, never in the archive below.
+if [ -f cs4/bin/x64/CS3FreeParty-cs4/liste.txt ]; then
+  perso=dist/CS3FreeParty-perso
+  rm -rf "$perso" && mkdir -p "$perso"
+  cp dist/CS3FreeParty-Setup.exe installer/CS3FreeParty.sh "$perso/"
+  cp -r --reflink=auto cs4 "$perso/cs4"
+  if [ -d images ]; then cp -r --reflink=auto images "$perso/images"; fi
+fi
 rm -f dist/CS3FreeParty-Linux.zip dist/installer.sh
 zip -qj dist/CS3FreeParty-Linux.zip dist/CS3FreeParty-Setup.exe installer/CS3FreeParty.sh
 ls -l dist

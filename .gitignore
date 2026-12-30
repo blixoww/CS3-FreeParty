@@ -10,3 +10,4 @@ tools/llvm-mingw/
 *.pka
 *.dds
 images/
+/cs4/
