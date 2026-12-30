@@ -1,9 +1,11 @@
-# Les ennemis jouables
+# Les 12 ennemis jouables
 
-Les 12 ennemis qui ont de vraies animations de combat dans CS3 sont dans le mod, groupe « Ennemis
-(expérimental) » de la fenêtre F8. **Vérifiés hors du jeu seulement** : rien n'a encore été essayé en
-combat. Méthode de CS2 : une fiche par ennemi, données ajoutées en mémoire, aucun fichier du jeu
-modifié.
+Les 12 ennemis qui ont de vraies animations de combat dans CS3 sont dans le mod et ont été essayés en jeu.
+Leurs ordres de bravoure, leurs nouveaux quartz et leurs tenues n'ont été vérifiés que hors du jeu. Méthode de
+CS2 : une fiche par ennemi, données ajoutées en mémoire, aucun fichier du jeu modifié.
+
+Toval et Vita ne sont pas des ennemis : ils ont leur partie dans [PERSONNAGES.md](PERSONNAGES.md), section C.
+La méthode et les quartz décrits ici valent aussi pour eux.
 
 | Id | Personnage | Script | Crafts (noms français du mod) | S-craft |
 |---|---|---|---|---|
@@ -20,8 +22,39 @@ modifié.
 | 38 | Wallace | chr020 | Écharde de Southern, Grondement sombre, Fil tranché | aucun |
 | 39 | Campanella | chr032 | Les Sept Sphères, Valse de cauchemar, It's show time! | aucun |
 
-Les S-crafts coûtent 100 CP au minimum. Aucun des 12 n'a d'ordre de bravoure. Écartés : les attaques
+Les S-crafts coûtent 100 CP au minimum. Écartés : les attaques
 combinées de Duvalie, Ines et Ennea, qui demandent la présence des autres.
+
+## Quartz, ordres de bravoure et tenues
+
+Le quartz maître et les quartz suivent le style du personnage et sa puissance dans l'histoire. McBurn, comme
+dans CS2-FreeParty, a un équipement volontairement démesuré : sept quartz parmi les plus rares du jeu.
+Arianrhod le suit de près. Tout est donné à la première venue dans l'équipe. Un personnage déjà venu, mais qui
+n'a aucun des sept quartz (versions d'avant), les reçoit une seule fois : la marque est dans la sauvegarde.
+Les lui enlever n'en fait donc pas revenir d'autres.
+
+Le quartz maître secondaire arrive quand l'histoire a ouvert cet emplacement à Rean. Règles du jeu : seul son
+premier pouvoir agit, et un même quartz maître n'est le secondaire que d'une personne. S'il est déjà pris,
+le mod donne Obéron, Sophia, Deva ou Katze.
+
+| Personnage | Quartz maître | Secondaire | Quartz | Ordre de bravoure | Tenue ajoutée |
+|---|---|---|---|---|---|
+| Siegfried | Obscurité | Thor | Attaque 3, Coup fatal 3, Action 3, Précision 3, Déplacement 3, Lueur nocturne, PV 3 | Destin d'azur (6 tours, 3 points) | - |
+| Victor | Obéron | Chevalier | Attaque 3, Coup fatal 3, Action 3, Précision 3, Défense 3, Rage, PV 3 | Avant-garde radieuse (8 tours, 4 points) | Tenue de voyage |
+| Rufus | Beowulf | Dunamis | Attaque 3, Mental 3, Action 3, Bouclier 3, Esquive 3, Force sainte SR, Briseur de voix II | Échec et mat (8 tours, 3 points) | - |
+| Rutger | Minotaure | Regulus | Attaque 3, Destruction 3, Joyau de Rakan, Domination, PV 3, Entrave 3, Action 3 | Marche du Dieu de la guerre (8 tours, 4 points) | Tenue décontractée |
+| Shirley | Chevalier | Scorpio | Attaque 3, Coup fatal 3, Brûlure III, PV 3, Déplacement 3, Fortifiant, Action 2 | Festin sanglant (4 tours, 3 points) | - |
+| Duvalie | Sirius | Tempête | Esquive 3, Action 3, Déplacement 3, Attaque 2, Précision 2, Rage, Coup fatal 2 | Formation véloce (4 tours, 3 points) | - |
+| McBurn | Pandora | Beowulf | Joyau de Fenrir, Joyau d'Odin, Joyau de Vulcain, Joyau de Diabolos, Joyau d'Hadès, Cloche du bûcher, Joyau des cieux | Seigneur des Flammes (8 tours, 5 points) | Forme démoniaque |
+| Arianrhod | Gungnir | Minotaure | Joyau de Mars, Joyau d'Acala, Joyau septuple, Joyau de Zeus, Joyau de Skanda, Tourbillon solaire, Domination | Égide de la Sainte (10 tours, 5 points) | Heaume de la Dame de fer |
+| Ines | Aegis | Gardien | Défense 3, PV 3, Destruction 2, Attaque 2, Bouclier 2, L'Emblème R, Entrave 2 | Rempart d'acier (10 tours, 2 points) | - |
+| Ennea | Katze | Zéphyr | Précision 3, Mental 2, Attaque 2, Action 2, Lame pétrifi. II, Diminution PE 2, Chronotransmission R | Volée envoûtante (6 tours, 3 points) | - |
+| Wallace | Tempête | Skuld | Attaque 3, Coup fatal 2, Action 3, PV 3, Esquive 2, Destruction 2, Entrave 2 | Bourrasque noire (6 tours, 2 points) | Uniforme brûlé |
+| Campanella | Kaléido | Titania | Mental 3, PE 3, Invocation 3, Diminution PE 3, Esquive 3, Loup Albion R, Chronorupture SR | La Grande Illusion (4 tours, 3 points) | - |
+
+Les ordres et les tenues arrivent tout seuls ; les tenues se mettent dans le menu Costumes du jeu. Ce sont des
+modèles que l'histoire utilise. Siegfried, Rufus, Shirley, Duvalie, Ines et Ennea n'en ont qu'un.
+Duvalie et Wallace partagent le quartz maître de Kurt et de Gaius, donc aussi son niveau.
 
 ## Comment c'est fait
 
@@ -85,9 +118,14 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
   Altina, absents de la carte. `BeforeMap` les ajoute maintenant avant chaque chargement.
 - **Portraits** : CS3 n'a aucun dessin d'Ennea, Ines et Wallace, seulement une vignette de 256 pixels faite
   avec le modèle 3D (vérifié : cartes, carnet, illustrations d'événement). Les autres n'y sont qu'en buste.
-  De meilleures images ne peuvent venir que de Cold Steel 4.
+  Cold Steel IV en a de meilleures pour quatre ennemis : `tools/cs4_pack.py` les reprend.
 
 ## À vérifier en jeu
+
+- Ordres de bravoure : menu, effet affiché, nombre de tours.
+- Tenues : menu Costumes, retour à la tenue normale, sauvegarde.
+- Portraits de Cold Steel IV pour Siegfried, Duvalie, Ines et Ennea, si `tools/cs4_pack.py` a été lancé.
+- Orbement des personnages ajoutés : lignes visibles, sept quartz, deux quartz maîtres.
 
 0. Lancer le jeu sur une sauvegarde faite avec des ennemis dans l'équipe.
 
@@ -98,11 +136,6 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
 5. Menus : portraits, équipement, orbement ; sauvegarde puis rechargement.
 6. Le même personnage en ennemi de l'histoire pendant qu'il est dans l'équipe.
 7. L'équilibrage.
-
-## Plus tard
-
-Randy, Osborne, Vita et les autres n'ont pas d'animations de combat dans CS3 ; Cold Steel 4 en a
-peut-être. Les 12 places libres (28 à 39) étant prises, il faudra aussi décider où les mettre.
 
 ## Images en pied et arrêt de course (29/12/2026)
 

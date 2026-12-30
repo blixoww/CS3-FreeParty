@@ -132,6 +132,35 @@ Listes `{u32 nombre, u32 pas à nous, T* données}` ; textes = pointeurs, bit 0 
 Scripts d'animation : chargés par `0x1403CA410`, donnés à un acteur par `0x14025E310` ; id du
 personnage à `acteur + 0x7D8`. `tools/anim.py` relit et réécrit à l'identique les 17555 fonctions.
 
+### Ordres de bravoure
+
+- Un craft dans `t_magic` (liste +0x38, type 0x20 en +0x24, place dans le menu en +4 : 1 à 0x1F pour ceux du
+  jeu, coût en points u16 en +0xA0) et son effet durable, `magicbo`, dans la liste +0x58 : 0x58 octets, id u16,
+  5 × {type u16 +4, valeurs +8, +0xC, +0x10}, nombre de tours en +0x54.
+- Types : 300 dégâts +n %, 303 dégâts reçus (ce qu'il en reste), 304 délai, 305 incantation, 306 casse,
+  307 critique, 308 esquive, 312 absorption magique, 313 renvoi, 314 coût en PE.
+- Ordres appris : G+0x356660 (0x40 au plus), ajoutés par `kLearnOrder` (0x1403370F0).
+
+### Tenues et quartz
+
+- `t_attach` : G+0x20D9F0, liste +0x38, 0x28 octets {personnage u16, emplacement u32 +4 (5 = vêtements), objet
+  +8, condition +0xC, défaut +0x10, modèle +0x18, os +0x20}. L'objet costume est de type 0xC1.
+- Quartz (0x1403389C0) : jamais deux fois le même, et jamais deux de la même classe (1 = altération d'état,
+  2 = baisse de stat) sur une ligne. Sac : G+0x356630, 0x20 octets {id u16, nombre u16}. Le niveau d'un quartz
+  maître est gardé par objet : deux porteurs le partagent. Le sac n'en garde qu'un de chaque.
+- Orbement (`t_orb`) : id, **nombre de lignes** (+2), 7 éléments imposés (+4). Avec 0 ligne, le menu ne dessine
+  aucun emplacement et `kSlotOrder` n'en rend aucun : c'est ce qui laissait les ennemis sans quartz.
+- Emplacement 1 (secondaire) : l'objet ne quitte pas le sac ; il peut être le premier de quelqu'un d'autre.
+- Niveaux d'emplacement : sauvés et relus tels quels pour 48 personnages (0x140303604, 0x140321FF9). Le dernier
+  du 47, que personne n'utilise, garde les marques « quartz déjà donnés » du mod (un bit par ennemi, depuis 28).
+- Porteur d'un objet, u16 +2 : 0xFFFF tous, 0xF100 hommes, 0xF101 femmes, sinon un seul personnage.
+
+### Fonctions d'un craft
+
+`AniBtlCraftBegin` ... `AniBtlCraftFinish`, ou `AniBtlSCraftBegin` ... `AniBtlSCraftFinish` (décor noir ; la fin
+inflige elle-même les dégâts). Cible après cible : `33 2 0 moi` compte les cibles dans le registre 0, `33 0`
+inflige, `33 1` fait réagir, `33 3` passe à la suivante.
+
 ### Coup de l'attaque de terrain
 
 Effets chargés d'un acteur : `+0x940`, un pointeur par numéro de 128 à 159. Effet : nom `+0`, nombre
@@ -147,6 +176,17 @@ Recherche du plus proche `0x1402BE540`, bouton `0x1402E1580`. Points : `F+0x39E7
 (4 = coffre). Proposé : `F+0x5A694`. Il faut `F+0x5AE22` = 0, personne à portée (`F+0x5A690`), le personnage
 entièrement visible (`acteur+0x610` = 1) et la bulle `F+0x5A610` affichée (cachée si un monstre est proche ou
 si `F+0x5ADEC` = 0).
+
+### Voix
+
+`t_voice` : G+0x20D988, liste +0x38, 0x38 octets {id u16 +8, fichier +0x10, texte +0x18, u16 +0x20, volume +0x24,
+genre u16 +0x34 : 0 = bruitage, sinon voix}. Lecture par id : 0x140317770 ; chemin : 0x140280C60 (`voice_us` ou
+`voice`). Libres : 17100+n (Toval, `v35_s%04d`) et 17400+n (Vita, `v18_s%04d`), les numéros de Cold Steel IV.
+
+### Modèle et images de combat
+
+Modèle d'un acteur : 0x14025D7C0, d'abord `t_attach` (tenue), sinon la fiche du personnage. Le suffixe des `I_BTL*`
+(0x140153A10) est ce qui suit `C_CHR` dans le nom du modèle : un modèle `C_CHR04T` demande `I_BTLFC04T`.
 
 ## Images
 `assets.pka` : `u32 0x7FF7CF0D`, `u32 n`, paquets (nom[32], `u32 k`, k × {nom[64], empreinte[32]}),

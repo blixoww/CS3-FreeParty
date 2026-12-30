@@ -11,9 +11,11 @@ l'équipe de son choix à tout moment de l'histoire. Même principe que
 - Une fenêtre (**F8** en jeu) pour cocher jusqu'à **7 personnages** (4 actifs + 3 en réserve).
 - **25 personnages** : la nouvelle et l'ancienne Classe VII, Sara, Aurelia, Agate, Angelica, Olivier,
   Tita, Tio, Sharon, Claire, Lechter.
-- **12 ennemis** (expérimental, pas encore essayés en jeu) : Siegfried, Victor, Rufus, Rutger, Shirley,
-  Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, avec leur arme, leurs crafts et leurs
-  portraits. Voir [docs/PERSONNAGES-ENNEMIS.md](docs/PERSONNAGES-ENNEMIS.md).
+- **12 ennemis** (expérimental) : Siegfried, Victor, Rufus, Rutger, Shirley,
+  Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, avec leur arme, leurs crafts, leur
+  ordre de bravoure, des quartz à leur mesure et leurs portraits. Cinq ont une tenue de plus.
+- **Toval et Vita** (expérimental), que l'histoire ne fait jamais combattre. Si tu as aussi Cold Steel IV,
+  `tools/cs4_pack.py` (Python, Linux seulement pour l'instant) reprend de ton jeu leurs modèles, combats et voix. Voir [docs/PERSONNAGES.md](docs/PERSONNAGES.md).
 - **Presets**, et **priorité** au jeu (défaut) ou à ta formation quand l'histoire change l'équipe.
 - **Personnages prêts à se battre** : celui que l'histoire n'a pas encore amené reçoit le niveau de
   l'équipe, et l'équipement, les quartz et les crafts que l'histoire lui donne à son arrivée.
@@ -57,7 +59,7 @@ le jeu se lance normalement et **F8 ne fait rien**. Avec une DLL copiée à la m
 ### Mettre à jour, désinstaller
 
 **Avant de désinstaller**, clique sur « Revenir à la formation du jeu » et sauvegarde : sans le mod, le
-jeu ne connaît pas les ennemis. Enlève-leur aussi les quartz que tu veux garder.
+jeu ne connaît pas les personnages ajoutés. Enlève-leur aussi les quartz que tu veux garder.
 
 Relance l'installateur, jeu fermé : **Mettre à jour** garde tes formations, **Désinstaller** enlève le
 mod et les portraits. Sous Linux, ouvre-le avec `bash ./CS3FreeParty.sh --setup %command%` ; après une
@@ -74,6 +76,7 @@ Décompresse [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (ucrt
 - `tests/proton.sh` : script de lancement Linux.
 - `tests/check_exe.py` : compare les signatures et les kits aux fichiers du jeu.
 - `tests/check_scripts.py`, `tests/check_motion.py` : relisent les animations des ennemis écrites par `tests.exe <jeu> <dossier>`.
+- `tests/check_cs4.py` : relit ce que `tools/cs4_pack.py` tire de Cold Steel IV.
 - `tools/live.py` : lit le jeu lancé sous Linux, sans rien y écrire.
 - [docs/NOTES-RE.fr.md](docs/NOTES-RE.fr.md) : adresses et structures.
 

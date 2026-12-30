@@ -11,9 +11,11 @@ party of your choice at any point of the story. Same idea as
 - A window (**F8** in game) to tick up to **7 characters** (4 active + 3 in reserve).
 - **25 characters**: new and old Class VII, Sara, Aurelia, Agate, Angelica, Olivier, Tita, Tio,
   Sharon, Claire, Lechter.
-- **12 enemies** (experimental, not tried in game yet): Siegfried, Victor, Rufus, Rutger, Shirley,
-  Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, with their weapon, crafts and
-  portraits. See [docs/PERSONNAGES-ENNEMIS.md](docs/PERSONNAGES-ENNEMIS.md) (in French).
+- **12 enemies** (experimental): Siegfried, Victor, Rufus, Rutger, Shirley,
+  Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, with their weapon, crafts,
+  brave order, fitting quartz and portraits. Five have one more outfit.
+- **Toval and Vita** (experimental), who never fight in the story. If you also own
+  Cold Steel IV, `tools/cs4_pack.py` (Python, Linux only for now) takes their models, fights and voices from your game. See [docs/PERSONNAGES.md](docs/PERSONNAGES.md) (in French).
 - **Presets**, and **priority** to the game (default) or to your formation when the story changes
   the party.
 - **Characters ready to fight**: one the story has not brought yet gets the party's level, and the
@@ -58,7 +60,7 @@ normally and **F8 does nothing**. If you copied the DLL by hand, this line is en
 ### Update, uninstall
 
 **Before uninstalling**, click "Back to the game's formation" and save: without the mod, the game does
-not know the enemies. Also take back any quartz you want to keep from them.
+not know the added characters. Also take back any quartz you want to keep from them.
 
 Run the installer again with the game closed: **Update** keeps your formations, **Uninstall** removes
 the mod and the portraits. On Linux, open it with `bash ./CS3FreeParty.sh --setup %command%`; after uninstalling,
@@ -75,6 +77,7 @@ then run `build.sh` (Linux) or `build.bat` (Windows).
 - `tests/proton.sh`: Linux launcher script.
 - `tests/check_exe.py`: compares the signatures and kits with the game's files.
 - `tests/check_scripts.py`, `tests/check_motion.py`: reread the enemies' animations written by `tests.exe <game> <folder>`.
+- `tests/check_cs4.py`: rereads what `tools/cs4_pack.py` takes from Cold Steel IV.
 - `tools/live.py`: reads the running game on Linux, never writes to it.
 - [docs/NOTES-RE.fr.md](docs/NOTES-RE.fr.md): addresses and structures (in French).
 
