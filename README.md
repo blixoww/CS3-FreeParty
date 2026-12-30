@@ -14,7 +14,9 @@ party of your choice at any point of the story. Same idea as
 - **12 enemies** (experimental): Siegfried, Victor, Rufus, Rutger, Shirley,
   Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, with their weapon, crafts,
   brave order, fitting quartz and portraits. Ten have one more outfit.
-- **Toval, Vita, Randy and Osborne** (experimental), who never fight on foot in the story.
+- **Toval, Vita, Randy and Osborne** (experimental), who never fight on foot in the story: their models, crafts,
+  S-crafts, effects and voices come from Cold Steel IV. The full copy of the mod (see [Build](#build)) has them. They are
+  not in this repository; without them, these four and four of the outfits are missing.
 - **Presets**, and **priority** to the game (default) or to your formation when the story changes
   the party.
 - **Characters ready to fight**: one the story has not brought yet gets the party's level, and the
@@ -33,8 +35,8 @@ to `data/asset/D3D11`).
 
 ### Windows
 
-1. Run `CS3FreeParty-Setup.exe`. If Windows says "Windows protected your PC", click **More info**,
-   then **Run anyway** (the file is not signed).
+1. Run `CS3FreeParty-Setup.exe` (from the full copy, keep the whole folder together). If Windows says
+   "Windows protected your PC", click **More info**, then **Run anyway** (the file is not signed).
 2. Pick your language, then **Install**. If the game is not found, point to its folder.
 3. Start the game from Steam, load a save and press **F8**.
 
@@ -43,7 +45,7 @@ No launch option is needed on Windows.
 ### Linux with Steam and Proton
 
 1. In Steam, open **Properties → Installed Files → Browse**. Extract both files of
-   `CS3FreeParty-Linux.zip` right next to the `bin` folder.
+   `CS3FreeParty-Linux.zip`, or everything in the full copy, right next to the `bin` folder.
 2. In **Properties → General → Launch Options**, paste this line:
 
    ```bash
@@ -72,7 +74,8 @@ The mod recognises `ed8_3_PC.exe` (English/French), md5 `be89036e8ec0a1317f224c7
 ## Build
 
 Unpack [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (ucrt) in `tools/llvm-mingw`,
-then run `build.sh` (Linux) or `build.bat` (Windows).
+then run `build.sh` (Linux) or `build.bat` (Windows). `build.sh` also makes the full copy, `dist/CS3FreeParty-perso`, when
+the `cs4` folder is there (see [docs/PERSONNAGES.md](docs/PERSONNAGES.md), in French).
 
 - `tests/tests.cpp`: rules, character sheet, settings, function detour (without the game).
 - `tests/proton.sh`: Linux launcher script.
