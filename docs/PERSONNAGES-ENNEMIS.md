@@ -230,13 +230,13 @@ Même aspect que les membres partout : même place et même taille de tête, mê
   Ines, Ennea et Wallace. Le mod prend donc, s'il existe, `bin/x64/CS3FreeParty-images/<Nom>.png` (carré,
   fond transparent, cadré par `tools/make_images.py`) pour les images en pied, et pour toutes les images
   de Wallace. Sans ce fichier, il fait comme avant. Une image remplacée est reprise au
-  lancement suivant. L'installateur compilé avec `images` y met les siennes sans remplacer celles qui y sont ; la désinstallation
+  lancement suivant. L'installateur y met celles du dossier `images` sans remplacer celles qui y sont ; la désinstallation
   n'enlève que celles-là, si elles n'ont pas changé.
 - **Origine** : dessins de Falcom publiés sur les sites officiels japonais. Cold Steel IV
   (`falcom.co.jp/sen4`) : Rufus, Rutger, Shirley, McBurn, Arianrhod, Campanella. Cold Steel III (`falcom.co.jp/sen3`) : Osborne. Wallace n'y est pas : son dessin
   vient de Trails into Reverie, par une copie déjà détourée (Pinterest, falcom.wiki) de 356 x 748 pixels,
   liseré blanc retiré, agrandie quatre fois avec Real-ESRGAN (`x4plus-anime`).
-- Ces dessins appartiennent à Falcom : le dossier `images/` n'est pas versionné ni mis dans l'installateur.
+- Ces dessins appartiennent à Falcom. Ils sont dans le dossier `images/`, que l'installateur contient.
 
 ## Déplacement en combat, coups, objets (29/12/2026)
 

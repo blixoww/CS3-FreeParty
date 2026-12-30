@@ -6,7 +6,7 @@
 Each drawing (transparent background) becomes <output>/<Enemy>.png, square, face centre and head
 height at the members' place; a font (nom.ttf in the first folder) writes <output>/Nom-<Enemy>.png,
 the name of the menus. The mod takes them from bin/x64/CS3FreeParty-images. They are Falcom's
-drawings, enlarged 4 times by Real-ESRGAN (x4plus-anime): never versioned (.gitignore)."""
+drawings, enlarged 4 times by Real-ESRGAN (x4plus-anime)."""
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 

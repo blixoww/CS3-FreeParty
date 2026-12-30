@@ -81,5 +81,5 @@ then run `build.sh` (Linux) or `build.bat` (Windows).
 - `tools/live.py`: reads the running game on Linux, never writes to it.
 - [docs/NOTES-RE.fr.md](docs/NOTES-RE.fr.md): addresses and structures (in French).
 
-Fan project, not affiliated with Nihon Falcom or NIS America. No game file is distributed,
-except the portrait of KeA used as the installer's icon.
+Fan project, not affiliated with Nihon Falcom or NIS America. The characters,
+pictures and voices belong to Falcom.

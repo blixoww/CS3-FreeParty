@@ -6,8 +6,7 @@ combat, leurs crafts, leurs effets, leurs voix, les portraits de plusieurs ennem
   python3 -I cs4_pack.py copie DOSSIER   recopie le pack installe : l'installateur du mod le pose ensuite sur n'importe
                                          quel PC a vous, sans Cold Steel IV
   python3 -I cs4_pack.py scripts DOSSIER ecrit seulement les scripts d'animation (pour les tests)
-Aucun fichier du 3 n'est modifie : tout porte un nom nouveau, et la liste est dans bin/x64/CS3FreeParty-cs4/liste.txt.
-Rien de ce que cet outil ecrit ne doit etre distribue : ce sont des donnees du jeu, chacun les tire du sien."""
+Aucun fichier du 3 n'est modifie : tout porte un nom nouveau, et la liste est dans bin/x64/CS3FreeParty-cs4/liste.txt."""
 import os, re, shutil, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs4_camera, cs4_formats, cs4_script, pka, phyre, sen, tbl
@@ -350,7 +349,7 @@ def install():
         p = GAME3 + "/" + f; os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "wb") as g: g.write(d)
     print("pack installe : %d fichiers, %d Mo" % (len(out), sum(map(len, out.values())) >> 20))
-    copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cs4"))   # pour l'installateur (lignes en commentaire de build.sh et build.bat)
+    copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cs4"))   # build.sh et build.bat le mettent dans l'installateur
 
 
 if __name__ == "__main__":

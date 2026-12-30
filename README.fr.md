@@ -80,5 +80,5 @@ Décompresse [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (ucrt
 - `tools/live.py` : lit le jeu lancé sous Linux, sans rien y écrire.
 - [docs/NOTES-RE.fr.md](docs/NOTES-RE.fr.md) : adresses et structures.
 
-Projet de fan, sans lien avec Nihon Falcom ni NIS America. Aucun fichier du jeu n'est distribué,
-à part le portrait de KeA, qui sert d'icône à l'installateur.
+Projet de fan, sans lien avec Nihon Falcom ni NIS America. Les personnages,
+images et voix appartiennent à Falcom.
