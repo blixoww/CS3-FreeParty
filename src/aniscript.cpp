@@ -115,6 +115,66 @@ std::vector<uint8_t> Extend(const uint8_t* script, const enemies::Enemy& e) {
   return out;
 }
 
+// --- the Cold Steel IV pack ---------------------------------------------------------------------
+namespace {
+
+struct PackScript {
+  uint16_t id;
+  std::vector<uint8_t> data;
+};
+std::vector<PackScript> g_pack;  // filled once, before the hooks
+
+std::vector<uint8_t> ReadAll(const std::wstring& path) {
+  std::vector<uint8_t> d;
+  HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return d;
+  const DWORD size = GetFileSize(f, nullptr);
+  DWORD got = 0;
+  if (size && size < (4u << 20)) {
+    d.resize(size);
+    if (!ReadFile(f, d.data(), size, &got, nullptr) || got != size) d.clear();
+  }
+  CloseHandle(f);
+  return d;
+}
+
+}  // namespace
+
+int LoadPack(const std::wstring& game) {
+  const std::wstring dir = game + L"\\bin\\x64\\CS3FreeParty-cs4\\";
+  const auto list = ReadAll(dir + L"liste.txt");
+  if (list.empty()) return 0;
+  // A clip or a model missing would freeze a fight: all the files, or the pack is not used.
+  std::wstring line;
+  size_t files = 0;
+  for (const uint8_t c : list) {
+    if (c != '\n') {
+      line += c == '/' ? L'\\' : static_cast<wchar_t>(c);
+      continue;
+    }
+    if (!line.empty() && GetFileAttributesW((game + L"\\" + line).c_str()) == INVALID_FILE_ATTRIBUTES) {
+      Log("Cold Steel IV pack: %ls is missing, pack not used", line.c_str());
+      return 0;
+    }
+    files += !line.empty();
+    line.clear();
+  }
+  std::vector<PackScript> pack;
+  for (size_t i = 0; i < enemies::kCs4EnemyCount; ++i) {
+    const auto& e = enemies::kCs4Enemies[i];
+    auto d = ReadAll(dir + std::wstring(e.script, e.script + strlen(e.script)) + L".dat");
+    if (d.size() != e.scriptSize[0] || Extend(d.data(), e).empty()) {
+      Log("Cold Steel IV pack: made by another version, pack not used (run tools/cs4_pack.py again)");
+      return 0;
+    }
+    pack.push_back({e.id, std::move(d)});
+  }
+  g_pack = std::move(pack);
+  for (size_t i = 0; i < enemies::kCs4EnemyCount; ++i) enemies::UseCs4(enemies::kCs4Enemies[i]);
+  Log("Cold Steel IV pack: %u files, used", static_cast<unsigned>(files));
+  return static_cast<int>(enemies::kCs4EnemyCount);
+}
+
 // --- hooks ------------------------------------------------------------------------------------
 namespace {
 
@@ -141,7 +201,10 @@ uint8_t* LoadDetour(uint8_t* holder, const char* path, uint32_t kind, uint8_t re
   uint8_t* base = g_load(holder, path, kind, report);
   const auto* e = t_loading;
   if (!e || !base || !strstr(path, e->script)) return base;
-  const auto grown = Extend(base, *e);
+  const uint8_t* source = base;
+  for (const auto& p : g_pack)
+    if (p.id == e->id) source = p.data.data();
+  const auto grown = Extend(source, *e);
   if (grown.empty()) {
     Log("script of %s is not the one the mod knows (%s): left as it is", e->name, path);
     return base;

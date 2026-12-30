@@ -5,9 +5,9 @@ untouched. Usage: check_scripts.py <folder>"""
 import glob, os, struct, sys
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, os.path.join(root, 'tools'))
-import pka, sen
+import cs4_pack, pka, sen
 from anim import BTLCOM, ME, OWN, SOUND
-from make_enemies import ENEMIES, clip_table
+from make_enemies import CS4, ENEMIES, clip_table
 
 packs = pka.Archive(sen.GAME + '/data/asset/D3D11/assets.pka')
 common = {n for s in ('common', 'btlcom') for n in sen.table(sen.script(s))}
@@ -40,10 +40,11 @@ CALLED = {OWN: None, BTLCOM: common, SOUND: {'SE_LINK_STEP'}}
 def problem(*a):
     global bad; bad += 1; print('BAD', *a)
 
-for e in ENEMIES:
+for e in ENEMIES + [e for e in CS4 if os.path.exists(f'{sys.argv[1]}/{e.script}cs4_en.dat')]:
+    base, made = cs4_pack.merged(e.script) if e.model else (None, {}); made = {(new, c) for (_, new), l in made.items() for c in l or ()}
     for lang in ('en', 'fr'):
         # The mod sends their calls to the shared battle walk to AniBtlPace: the only bytes it changes.
-        old = sen.script(e.script, lang).replace(b'\x02\x13AniBtlMove\0', b'\x02\x0bAniBtlPace\0'); new = open(f'{sys.argv[1]}/{e.script}_{lang}.dat', 'rb').read()
+        old = (base or sen.script(e.script, lang)).replace(b'\x02\x13AniBtlMove\0', b'\x02\x0bAniBtlPace\0'); new = open(f'{sys.argv[1]}/{e.script}{'cs4' * bool(e.model)}_{lang}.dat', 'rb').read()
         h = struct.unpack_from('<8I', new); n = h[5]
         names = [new[o:new.index(b'\0', o)].decode() for o in struct.unpack_from(f'<{n}H', new, h[4])]
         first = {}
@@ -60,7 +61,7 @@ for e in ENEMIES:
         for name, l in clips.items():
             for m, p in l:
                 if name in clip_table(old): continue
-                if not packs.clip(p + '.pkg', name): problem(e.script, 'no asset', p, name)
+                if (p, name) not in made and not packs.clip(p + '.pkg', name): problem(e.script, 'no asset', p, name)
         # Field attack: a blow (tools/enemy_anim.py) in slot 2, loaded with the character.
         for name, i in (('AniFieldAttack', 157), ('AniFieldAttack2', 157), ('AniAssaultAttack', 158)):
             if not any(op == 0x32 and r[0] == 12 and r[2][1] == i and r[-1] == 2 for op, _, r in sen.decode(new, first[name], T[name][1])[0]): problem(e.script, name, 'does not hit')

@@ -222,7 +222,7 @@ void BuildControls() {
       {kGroupNewClassVII, Tr(L"New Class VII", L"Nouvelle Classe VII"), 5},
       {kGroupOldClassVII, Tr(L"Old Class VII", L"Ancienne Classe VII"), 5},
       {kGroupGuest, Tr(L"Guests", L"Invités"), 5},
-      {kGroupEnemy, Tr(L"Enemies (experimental)", L"Ennemis (expérimental)"), 4},
+      {kGroupEnemy, Tr(L"Enemies and allies of the story (experimental)", L"Ennemis et alliés de l'histoire (expérimental)"), 4},
   };
   for (const auto& grp : groups) {
     int n = 0;

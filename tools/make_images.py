@@ -20,6 +20,8 @@ DRAWINGS = {
     "McBurn": ("mcburn.png", 237, 118, 112), "Arianrhod": ("arianrhod.png", 710, 53, 103),
     "Ines": ("aines.png", 410, 587, 108), "Ennea": ("ennea.png", 453, 615, 110),
     "Campanella": ("campanella.png", 293, 187, 108),
+    # Toval: Cold Steel II's site, cut out of its dark background and enlarged 3 times (tools/cut_toval.py).
+    "Toval": ("toval.png", 578, 240, 255), "Vita": ("clotilde.png", 365, 124, 109),
 }
 
 

@@ -5,8 +5,9 @@ d'animation. Il lit les fichiers du jeu installe (noms de clips, voix), mais n'e
   python3 -I make_enemies.py verifie  verifie seulement que le fichier est a jour"""
 import os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import pka, sen
-from enemy_anim import BATTLE, FIELD, LEVEL, RIDE, WIN, Hit, build
+import cs4_pack, pka, sen
+from anim import ME, TARGET
+from enemy_anim import BATTLE, FIELD, LEVEL, RIDE, STORY, WIN, Hit, Spell, build
 
 def up(n, turns=3, size=3): return (n, 999990 + size, turns, 0)
 STR, DEF, ATS, ADF, SPD, MOV = range(65, 71)
@@ -19,26 +20,34 @@ class C:
     """Craft : modele (meme forme), forme, portee, zone, effets, PC, desequilibre, casse, delai, textes."""
     def __init__(s, base, ani, en, fr, shape, rng, area, fx, cp, ten, tfr, brk=100, unb=10, delay=30, s_craft=False):
         s.__dict__.update({k: v for k, v in locals().items() if k != "s"})
+class O:
+    """Ordre de bravoure : modele (meme effet principal), valeur, tours, cout, textes, puis effets immediats.
+    Valeur : degats +n%, casse +n%, critique +n% ; degats recus, delai et incantation : ce qu'il en reste."""
+    def __init__(s, base, value, turns, cost, en, fr, ten, tfr, fx): s.__dict__.update({k: v for k, v in locals().items() if k != "s"})
+ATTACK, BREAK_, GUARD, SPEED, CRITICAL, REFLECT, EVADE, CAST, EP = 3080, 2430, 2130, 2380, 2730, 2630, 3180, 2032, 104   # ordres du jeu
 def P(p): return (1, p, 0, 0)   # degats physiques
 def M(p): return (2, p, 0, 0)   # degats magiques
 
 class E:
     """gid : numero de l'ennemi dans le jeu ; donor : orbement, liens et cout des emplacements ;
     stats : statistiques ; field : portee de l'attaque de terrain ; anims : membres qui pretent leurs clips."""
-    arts = False; own_init = False; extra = (); battle_effects = None
+    arts = False; own_init = False; story = False; spells = (); blows = (); extra = (); outfits = (); battle_effects = None; model = None; fan = False
     def __init__(s, id, name, script, **k): s.id, s.name, s.script = id, name, script; s.__dict__.update(k); s.num = script[3:]
 
 ARM = "R_arm_point:NODE_EFFECT01"
 def eff(i, flags=3, bone="", p=(0.0, 0.0, 0.0), r=(0.0, 0.0, 0.0), size=1.0): return (i, flags, bone, *p, *r, size)
 def fx(n, name): return (n, "battle/%s.eff" % name)
 CHARGE = fx(128, "moncharge")
+def on(who, name, ms=0, flags=12, bone="", p=(0.0, 0.0, 0.0), place=255): return (ms, name, who, flags, bone, p, place)
 
 ENEMIES = [
  E(28, "Siegfried", "chr028", gid=103, donor=24, stats=24, field=23, anims=("chr024", "chr010"), height=1.05, own_init=True,
    effects=[fx(130, "atk028_0")], extra=[("C_EQU310", "megane_point", 1)], arts=False,
    hit=Hit(566, 931, eff(130, 0x200000C, "L_arm_point:NODE_EFFECT02"), shot=True),
    weapon=(1390, 575, 0x0A, 5.0, 1, "Azure Twins", "Jumeaux d'azur", "Twin orbal guns carried by Siegfried of the Gnomes.", "Deux pistolets orbaux, armes de Siegfried des Gnomes."),
-   female=0, kit=(418, 518, 3226), crafts=[
+   female=0, kit=(418, 518, 3213, 3220), quartz=(3437, 3438, 3520, 3559, 3482, 3512, 3390),
+   order=O(CRITICAL, 50, 6, 3, "Azure Fate", "Destin d'azur", "Every shot finds its mark.", "Chaque balle trouve sa cible.", [up(STR, 2, 2), up(SPD, 2, 2), (CP, 20, 0, 0)]),
+   crafts=[
    C(2500, "AniBtlCraft00", "Quick Burst", "Explosion rapide", 0x0C, 4, 7, [P(110), up(SPD_DOWN, 3, 1)], 30, "Riddles an area with a rapid burst of gunfire.", "Crible une zone d'une rafale de balles.", 150, 10),
    C(2652, "AniBtlCraft01", "Nemesis Bullet", "Balles némésis", 0x0B, 100, 1, [P(160), (CONFUSE, 25, 2, 0), (NIGHTMARE, 25, 2, 0)], 40, "A single shot that clouds the target's mind.", "Un tir unique qui trouble l'esprit de sa cible.", 200, 30),
    C(2103, "AniBtlCraft02", "Eye of Balor", "Œil de Balor", 0x0F, 100, 5, [M(130), (KO, 20, 0, 0)], 50, "The gaze of a demon god that snuffs out life.", "Le regard d'un dieu démon, qui souffle les vies.", 100, 10),
@@ -48,7 +57,10 @@ ENEMIES = [
    effects=[fx(130, "atk026"), fx(131, "atk026_1")], battle_effects=[fx(130, "atk026"), CHARGE],
    hit=Hit(750, 900, eff(130, 3, "", (0.188, 1.215, 0.947), (-10.9, -0.76, 152.0))),
    weapon=(1450, 605, 0x0A, 2.0, 1, "Ganlazarus", "Gàlazarus", "The treasured blade of the Arseid family.", "L'épée ancestrale de la famille Arseid."),
-   female=0, kit=(413, 513, 3224), crafts=[
+   female=0, kit=(413, 513, 3208, 3226), quartz=(3437, 3438, 3520, 3559, 3337, 3443, 3390),
+   outfits=[("C_CHR026_C00", "Traveler's Outfit", "Tenue de voyage", "The Viscount's hat and traveling clothes.", "Le chapeau et les habits de voyage du vicomte.")],
+   order=O(ATTACK, 40, 8, 4, "Radiant Vanguard", "Avant-garde radieuse", "The Radiant Blademaster leads the way.", "Le Maître-lame radiant ouvre la voie.", [up(STR, 2, 3), (INSIGHT, 0, 2, 0)]),
+   crafts=[
    C(2151, "AniBtlCraft00", "Radiant Cleaver", "Épée prompte", 0x14, 100, 3, [P(140), up(SPD_DOWN, 3, 2)], 40, "Sends a wave of light along the ground.", "Envoie une vague de lumière au ras du sol.", 100, 20),
    C(2152, "AniBtlCraft01", "Radiant Spin", "Vrille radiante", 0x10, 0, 7, [P(160), (DELAY, 100, 10, 0), (FAINT, 50, 2, 0)], 50, "Spins the great sword around, dragging enemies in.", "Fait tournoyer son épée et happe les ennemis.", 200, 15),
    C(2153, "AniBtlCraft02", "True Radiant Wings", "Lame du Phénix rad.", 0x0B, 0, 1, [up(STR), up(SPD), (CP_REGEN, 20, 3, 0)], 40, "The secret art of the Arseid school.", "L'art secret de l'école Arseid."),
@@ -56,7 +68,9 @@ ENEMIES = [
  E(30, "Rufus", "chr022", gid=101, donor=24, stats=24, field=6, anims=("chr006", "chr010"), height=1.05,
    effects=[fx(130, "atk022_0")], hit=Hit(999, 999, eff(130, 12, "", (0.0, 1.25, 0.9), (7.0, 0.0, -2.0), 0.9)),
    weapon=(1470, 585, 0x0C, 1.0, 3, "Isnard", "Ishnad", "The holy sword of the Albarea family.", "L'épée sacrée de la famille Albarea."),
-   female=0, kit=(413, 513, 3225), crafts=[
+   female=0, kit=(413, 513, 3221, 3217), quartz=(3437, 3599, 3520, 3391, 3481, 3596, 3587),
+   order=O(GUARD, 30, 8, 3, "Checkmate", "Échec et mat", "Every enemy move is foreseen.", "Chaque coup de l'ennemi est prévu.", [up(STR, 2, 2), up(ATS, 2, 2), (EP, 20, 0, 0)]),
+   crafts=[
    C(2500, "AniBtlCraft00", "Soul Slicer", "Trancheur d'âme", 0x0C, 2, 4, [P(130), (SEAL, 100, 3, 0), up(STR_DOWN)], 40, "A slash that breaks the will to fight.", "Une taillade qui brise l'envie de combattre.", 100, 10),
    C(2653, "AniBtlCraft01", "Arc Blade", "Lame d'Arkh", 0x0C, 1, 8, [M(130), (MUTE, 100, 3, 0), up(ATS_DOWN)], 40, "Cuts through the target with a blade full of mana.", "Tranche la cible d'une lame saturée de mana.", 100, 10),
    C(2653, "AniBtlCraft12", "Holy Sword Isnard", "Épée sacrée Ishnad", 0x0C, 4, 7, [P(170)], 50, "Calls on the power sealed in the holy sword.", "Libère le pouvoir scellé dans l'épée sacrée.", 200, 20),
@@ -66,7 +80,10 @@ ENEMIES = [
    effects=[fx(130, "atk030_0")], battle_effects=[CHARGE, fx(130, "atk030_0")],
    hit=Hit(1133, 1133, eff(130, 12)),
    weapon=(1400, 605, 0x0C, 2.0, 3, "Bardiche", "Bardiche", "The War God's enormous battle ax.", "La hache démesurée du Dieu de la guerre."),
-   female=0, kit=(418, 518, 3222), crafts=[
+   female=0, kit=(418, 518, 3222, 3205), quartz=(3437, 3338, 3345, 3563, 3390, 3561, 3520),
+   outfits=[("C_CHR030_C00", "Casual Outfit", "Tenue décontractée", "The War God off duty.", "Le Dieu de la guerre en permission.")],
+   order=O(BREAK_, 250, 8, 4, "March of the War God", "Marche du Dieu de la guerre", "Zephyr advances, and nothing stands.", "Zephyr avance, et rien ne tient debout.", [up(STR, 2, 3), up(DEF, 2, 3), (CP, 30, 0, 0)]),
+   crafts=[
    C(2003, "AniBtlCraft00", "Ragna Driver", "Conducteur Laguna", 0x0E, 2, 3, [P(150), (SEAL, 50, 2, 0), (FAINT, 50, 2, 0)], 40, "Slams the ax down in a crash of thunder.", "Abat sa hache dans un fracas de tonnerre.", 200, 20),
    C(2151, "AniBtlCraft01", "Blast Storm", "Tempête explosive", 0x14, 100, 3, [M(130), up(DEF_DOWN, 3, 2), up(ADF_DOWN, 3, 2), up(SPD_DOWN, 3, 2)], 40, "A shock wave that sweeps away everything ahead.", "Une onde de choc qui balaie tout devant elle.", 100, 20),
    C(2500, "AniBtlCraft02", "Mjolnir", "Marteau de Thor", 0x0C, 4, 7, [P(170), (SEAL, 50, 2, 0), (DELAY, 100, 10, 0)], 60, "Crushes a wide area from above.", "Écrase une large zone depuis les airs.", 250, 10),
@@ -76,7 +93,9 @@ ENEMIES = [
    effects=[fx(130, "atk031_0"), fx(131, "atk031_1")], battle_effects=[fx(130, "atk031_0"), fx(131, "atk031_1"), CHARGE],
    hit=Hit(667, 767, eff(130, 12), clip="BTL_ATTACKa", start=8.5, speed=1.5),   # ATTACKb n'est que la prise d'elan
    weapon=(1280, 590, 0x0C, 1.0, 3, "Testa Rossa", "Testa-Rossa", "A monstrous chainsaw rifle with a taste for blood.", "Un fusil-tronçonneuse monstrueux, assoiffé de sang."),
-   female=1, kit=(415, 515, 3213), crafts=[
+   female=1, kit=(415, 515, 3226, 3216), quartz=(3437, 3438, 3440, 3390, 3482, 3427, 3507),
+   order=O(CRITICAL, 50, 4, 3, "Blood Feast", "Festin sanglant", "The hunt begins, and everyone is invited.", "La chasse commence, et tout le monde est invité.", [up(STR, 2, 3), (CP, 50, 0, 0)]),
+   crafts=[
    C(2052, "AniBtlCraft00", "Murder Strafe", "Querelle mortelle", 0x0E, 5, 7, [P(130), (KO, 20, 0, 0)], 40, "Sprays an area with bullets, laughing.", "Arrose une zone de balles, en riant.", 100, 10),
    C(2753, "AniBtlCraft01", "Flame Charge", "Charge de flammes", 0x0E, 5, 7, [M(130), (BURN, 100, 3, 0)], 40, "Bathes an area in flames.", "Noie une zone sous les flammes.", 100, 10),
    C(2901, "AniBtlCraft02", "Bloody Cross", "Croix sanglante", 0x0A, 4, 2, [P(180)], 40, "Tears the target apart with the chainsaw.", "Déchire sa cible à la tronçonneuse.", 300, 40),
@@ -86,7 +105,9 @@ ENEMIES = [
  E(33, "Duvalie", "chr035", gid=109, donor=3, stats=15, field=3, anims=("chr003", "chr011"), height=0.95, arts=True,
    effects=[fx(130, "atk035_0")], hit=Hit(666, 766, eff(130, 12, "", (0.1, 0.0, 0.25), (0.0, 0.0, 15.0), 0.6)),
    weapon=(1340, 585, 0x0A, 1.0, 1, "Swift Blade", "Lame véloce", "The sword and shield of Duvalie the Swift.", "L'épée et le bouclier de Duvalie la Véloce."),
-   female=1, kit=(414, 514, 3208), crafts=[
+   female=1, kit=(414, 514, 3202, 3218), quartz=(3481, 3520, 3482, 3421, 3546, 3443, 3422),
+   order=O(SPEED, 40, 4, 3, "Godspeed Formation", "Formation véloce", "Keep up, if you can!", "Suivez, si vous le pouvez !", [up(SPD, 2, 2), up(MOV, 2, 2), (INSIGHT, 0, 2, 0)]),
+   crafts=[
    C(2500, "AniBtlCraft00", "Flame Brand", "Lame de feu", 0x0C, 3, 6, [P(130), (BURN, 50, 3, 0)], 30, "A swift slash wrapped in flames.", "Une taillade véloce, nimbée de flammes.", 100, 10),
    C(2500, "AniBtlCraft01", "Ice Brand", "Lame de glace", 0x0C, 3, 6, [P(130), (FREEZE, 50, 3, 0)], 30, "A swift slash wrapped in ice.", "Une taillade véloce, nimbée de glace.", 100, 10),
    C(2500, "AniBtlCraft02", "Lightning Brand", "Lame de foudre", 0x0C, 3, 6, [P(130), (SEAL, 50, 3, 0)], 30, "A swift slash wrapped in lightning.", "Une taillade véloce, nimbée de foudre.", 100, 10),
@@ -97,7 +118,10 @@ ENEMIES = [
  E(34, "McBurn", "chr034", gid=107, donor=19, stats=19, field=2, anims=("chr024", "chr010"), height=1.05,
    effects=[fx(130, "atk034_0")], hit=Hit(0, 933, eff(130, 3, "NODE_R_ARM", size=0.9), speed=1.3, shot=True),
    weapon=(1332, 605, 0x0C, 4.0, 3, "Demon Flames", "Flammes démoniaques", "The black flames of the Almighty Conflagration.", "Les flammes noires du Seigneur des Flammes."),
-   female=0, kit=(418, 518, 3223), crafts=[
+   female=0, kit=(418, 518, 3223, 3221), quartz=(3606, 3605, 3446, 3528, 3525, 3442, 3566),
+   outfits=[("C_CHR034_C00", "Demonic Form", "Forme démoniaque", "The Almighty Conflagration's true nature.", "La vraie nature du Seigneur des Flammes.")],
+   order=O(ATTACK, 100, 8, 5, "Almighty Conflagration", "Seigneur des Flammes", "Everything burns.", "Tout brûle.", [up(STR, 2, 3), up(ATS, 2, 3), (CP, 50, 0, 0), (EP, 50, 0, 0)]),
+   crafts=[
    C(2453, "AniBtlCraft00", "Flames of Judgment", "Flammes du Jugement", 0x0D, 100, 6, [M(150), (BURN, 100, 3, 0)], 50, "Calls down a blazing sphere.", "Fait tomber une sphère ardente.", 150, 10),
    C(2151, "AniBtlCraft01", "Hellhounds", "Chiens de l'enfer", 0x14, 100, 3, [M(150), (BURN, 50, 3, 0), (KO, 20, 0, 0)], 40, "Unleashes a pack of flaming hounds.", "Lâche une meute de chiens de flammes.", 100, 20),
    C(2902, "AniBtlTensionMax", "Overheat", "Surchauffe", 0x0B, 0, 1, [up(ATS), up(SPD), (CP_REGEN, 20, 3, 0)], 40, "Starts to take the fight seriously.", "Commence à prendre le combat au sérieux."),
@@ -106,7 +130,10 @@ ENEMIES = [
    effects=[fx(130, "atk033_0"), fx(131, "atk033_1")], battle_effects=[fx(130, "atk033_0"), fx(131, "atk033_1"), CHARGE],
    hit=Hit(230, 333, eff(131, 12), start=68.3, speed=1.0),
    weapon=(1362, 640, 0x0C, 4.0, 3, "Lance of the Saint", "Lance de la Sainte", "The great lance of the Steel Maiden.", "La grande lance de la Dame de fer."),
-   female=1, kit=(414, 514, 3227), crafts=[
+   female=1, kit=(414, 514, 3227, 3222), quartz=(3445, 3346, 3567, 3490, 3527, 3565, 3563),
+   outfits=[("C_CHR033_C00", "Helm of the Steel Maiden", "Heaume de la Dame de fer", "Armor and helm, as she first appeared.", "L'armure et son heaume, visage caché.")],
+   order=O(GUARD, 10, 10, 5, "Aegis of the Saint", "Égide de la Sainte", "Under her lance, nobody falls.", "Sous sa lance, nul ne tombe.", [(HP, 50, 0, 0), up(STR, 2, 3), up(DEF, 2, 3)]),
+   crafts=[
    C(3051, "AniBtlCraft00", "Sturm Lanzer", "Sturmlanze", 0x12, 100, 6, [P(160), (DELAY, 100, 10, 0)], 50, "A cavalry charge nobody can stop.", "Une charge de cavalerie que rien n'arrête.", 150, 20),
    C(2103, "AniBtlCraft01", "Anglican Hammer", "Marteau Anglia", 0x0F, 100, 10, [M(150), (SEAL, 50, 2, 0), (IMPEDE, 100, 0, 0)], 60, "Lightning from the heavens strikes a vast area.", "La foudre du ciel s'abat sur une vaste zone.", 100, 10),
    C(2152, "AniBtlCraft02", "Ultimate Saber", "Sabre profond", 0x10, 0, 10, [P(160), up(DEF_DOWN, 3, 2), up(ADF_DOWN, 3, 2), up(SPD_DOWN, 3, 2)], 50, "Sweeps away everything around her.", "Balaie tout ce qui l'entoure.", 200, 15),
@@ -115,7 +142,9 @@ ENEMIES = [
  E(36, "Ines", "chr037", gid=110, donor=8, stats=17, field=8, anims=("chr003", "chr011"), height=1.02, arts=True,
    effects=[fx(130, "atk037_0")], hit=Hit(799, 799, eff(130, 12, "", (1.0, 1.0, -0.2), (60.0, 0.0, 80.0))),
    weapon=(1360, 595, 0x0C, 3.0, 3, "Stalwart Halberd", "Hallebarde inflexible", "The heavy halberd of Ines the Stalwart.", "La lourde hallebarde d'Ines l'Inflexible."),
-   female=1, kit=(414, 514, 3219), crafts=[
+   female=1, kit=(414, 514, 3219, 3211), quartz=(3337, 3390, 3322, 3421, 3373, 3318, 3548),
+   order=O(GUARD, 40, 10, 2, "Steel Rampart", "Rempart d'acier", "A wall that does not move.", "Un mur qui ne bouge pas.", [up(DEF, 2, 3), up(ADF, 2, 3)]),
+   crafts=[
    C(2003, "AniBtlCraft00", "Helm Splitter", "Briseur de casques", 0x0E, 3, 3, [P(170), (FAINT, 50, 2, 0)], 40, "Brings the halberd down on the enemy's head.", "Abat la hallebarde sur la tête de l'ennemi.", 200, 30),
    C(2800, "AniBtlCraft01", "Heavy Divider", "Pourfendeur de métal", 0x14, 100, 4, [P(150), (DELAY, 100, 10, 0), up(MOV_DOWN, 3, 2)], 50, "Splits the ground in a straight line.", "Fend le sol en ligne droite.", 200, 20),
    C(2153, "AniBtlCraft02", "Shield of the Order", "Bouclier de l'Ordre", 0x0B, 0, 1, [(BARRIER, 1, 0, 0), up(DEF)], 40, "A barrier that blocks one attack.", "Une barrière qui bloque une attaque."),
@@ -124,7 +153,9 @@ ENEMIES = [
    effects=[fx(130, "atk039_0")], battle_effects=[fx(130, "atk039_0"), CHARGE],
    hit=Hit(1500, 1700, eff(130, 0x200000C, "", (-0.2, 1.5, 0.0)), speed=3.0, shot=True),
    weapon=(1292, 575, 0x0A, 10.0, 1, "Bow of Magic", "Arc enchanté", "The orbal bow of Ennea the Entrancing.", "L'arc orbal d'Ennea l'Envoûtante."),
-   female=1, kit=(414, 514, 3214), crafts=[
+   female=1, kit=(414, 514, 3214, 3206), quartz=(3559, 3585, 3421, 3507, 3324, 3545, 3504),
+   order=O(SPEED, 50, 6, 3, "Bewitching Volley", "Volée envoûtante", "Arrows fly before the enemy can move.", "Les flèches partent avant que l'ennemi ne bouge.", [(ACCEL, 0, 0, 0)]),
+   crafts=[
    C(2151, "AniBtlCraft00", "Piercing Arrow", "Flèche transperçante", 0x14, 100, 3, [P(150)], 30, "An arrow that goes straight through its targets.", "Une flèche qui transperce toutes ses cibles.", 100, 20),
    C(2653, "AniBtlCraft01", "Angel Arrow", "Flèche angélique", 0x0C, 6, 4, [M(130), (CONFUSE, 50, 2, 0)], 40, "An arrow whose light bewitches.", "Une flèche dont la lumière ensorcelle.", 50, 10),
    C(2653, "AniBtlCraft02", "Medusa Arrow", "Flèche de Méduse", 0x0C, 6, 4, [M(130), (PETRIFY, 30, 3, 0)], 40, "An arrow that turns flesh to stone.", "Une flèche qui change la chair en pierre.", 50, 10),
@@ -134,7 +165,10 @@ ENEMIES = [
    effects=[fx(130, "atk020_0"), fx(131, "atk020_1")], battle_effects=[CHARGE, fx(130, "atk020_0"), fx(131, "atk020_1")],
    hit=Hit(550, 600, eff(130, 3, "", (-0.2, 0.0, 0.0), (0.0, 4.0, 0.0))),
    weapon=(1361, 605, 0x0A, 3.0, 1, "Black Whirlwind", "Tourbillon noir", "The cross spear of the Black Whirlwind.", "La lance cruciforme du Tourbillon noir."),
-   female=0, kit=(413, 513, 3221), crafts=[
+   female=0, kit=(413, 513, 3218, 3201), quartz=(3437, 3422, 3520, 3390, 3466, 3322, 3548),
+   outfits=[("C_CHR020_C00", "Burnt Uniform", "Uniforme brûlé", "The scars of a fierce battle.", "Les traces d'une rude bataille.")],
+   order=O(BREAK_, 200, 6, 2, "Black Gale", "Bourrasque noire", "A charge that scatters whole armies.", "Une charge qui disperse des armées.", [up(STR, 2, 2), up(SPD, 2, 2)]),
+   crafts=[
    C(2500, "AniBtlCraft00", "Flurry of Thorns", "Écharde de Southern", 0x0C, 2, 5, [P(140), up(SPD_DOWN, 3, 2)], 40, "Countless thrusts, fast as the wind.", "D'innombrables estocades, vives comme le vent.", 150, 10),
    C(2454, "AniBtlCraft01", "Dark Howl", "Grondement sombre", 0x10, 0, 7, [P(170), (KO, 20, 0, 0)], 50, "A black gale that swallows everything around.", "Une bourrasque noire qui engloutit les alentours.", 200, 15),
    C(2902, "AniBtlCraft02", "Piercing Yell", "Fil tranché", 0x0B, 0, 1, [up(STR), up(SPD), (HP, 15, 0, 0)], 30, "The battle cry of the Bardias school.", "Le cri de guerre de l'école Bardias.")]),
@@ -142,11 +176,76 @@ ENEMIES = [
    effects=[fx(130, "atk032_0"), fx(131, "atk032_1")], hit=Hit(880, 1380, eff(131, 3, "NODE_R_ARM", (0.0, -0.02, 0.0)), shot=True,
    field=eff(131, 12, "", (0.0, 0.2, 1.0))),
    weapon=(1332, 560, 0x0C, 4.0, 3, "Fool's Bell", "Clochette du Bouffon", "The Fool's favorite prop.", "L'accessoire favori du Bouffon."),
-   female=0, kit=(409, 509, 3207), crafts=[
+   female=0, kit=(409, 509, 3207, 3212), quartz=(3599, 3598, 3521, 3558, 3481, 3580, 3518),
+   order=O(EVADE, 50, 4, 3, "Grand Illusion", "La Grande Illusion", "Now you see us, now you don't.", "Nous voilà… et nous voilà partis.", [up(ATS, 2, 3), (EP, 30, 0, 0)]),
+   crafts=[
    C(2653, "AniBtlCraft00", "Seven Spheres", "Les Sept Sphères", 0x0C, 4, 8, [M(150), (VANISH, 30, 2, 0)], 50, "Seven dancing spheres, and some may vanish.", "Sept sphères dansantes… et parfois l'on disparaît.", 100, 10),
    C(2103, "AniBtlCraft01", "Nightmare Shuffle", "Valse de cauchemar", 0x0F, 100, 10, [M(100), (DELAY, 100, 10, 0), (NIGHTMARE, 50, 3, 0)], 60, "Shuffles the battle like a deck of cards.", "Rebat le combat comme un jeu de cartes.", 0, 0),
    C(2902, "AniBtlTensionMax", "It's Showtime!", "It's show time!", 0x0B, 0, 1, [up(ATS), up(SPD), (HP, 10, 0, 0)], 30, "Ladies and gentlemen...", "Mesdames et messieurs…")]),
+ # --- des allies que l'histoire ne fait jamais combattre : gestes de combat pretes, incantations a eux
+ E(42, "Toval", "chr046", gid=125, donor=19, stats=19, field=24, anims=("chr024", "chr006"), height=1.05, story=True, arts=True,
+   effects=[fx(130, "atk024_0")], hit=Hit(400, 500, eff(130, 0x200000C, "", (-0.17, 1.0, 0.8))),
+   blows=[("AniBtlCraft00", "cr015_15_1", 12, "", (0.0, 0.0, 0.0), 900)],
+   spells=[Spell("AniBtlCraft01", [on(TARGET, "cr015_13_0", 0, 3)], [500, 1000, 1500], tail=1200),
+           Spell("AniBtlCraft02", [on(ME, "battle_sys/tensionup", 0, 3, "", (0.0, 1.0, 0.0))], [600], me=True),
+           Spell("AniBtlCraft03", [on(TARGET, "mgwa05_00", 0, 3, "", (0.0, 0.05, 0.0))], [1000], chant=400, heal=True, tail=800),
+           Spell("AniBtlSCraft00", [on(TARGET, "mgwi03_02"), on(TARGET, "mgwi03_01")], [333, 1000, 1660, 2330, 3160, 3820], chant=1600, view=(17.0, -32.0, 26.0, 2.0), grand=True)],
+   weapon=(1302, 560, 0x0A, 1.0, 1, "Stun Rod", "Matraque orbale", "The orbal stun rod of the Zero Artisan.", "La matraque orbale de « l'Artisan zéro »."),
+   female=0, kit=(418, 518, 3224, 3215), quartz=(3599, 3598, 3521, 3558, 3585, 3545, 3583),
+   order=O(CAST, 0, 5, 3, "Zero Drive", "Impulsion zéro", "Everyone casts as fast as the Zero Artisan.", "Tous incantent aussi vite que l'Artisan zéro.", [up(ATS, 2, 2), (EP, 20, 0, 0)]),
+   crafts=[
+   C(2500, "AniBtlCraft00", "Stun Rod", "Coup de matraque", 0x0C, 2, 4, [P(130), (FAINT, 50, 2, 0), up(SPD_DOWN, 3, 2)], 30, "A blow charged with lightning.", "Un coup chargé de foudre.", 150, 15),
+   C(2103, "AniBtlCraft01", "Thunder Circle", "Cercle de foudre", 0x0F, 100, 8, [M(140), (SEAL, 50, 3, 0), up(ADF_DOWN, 3, 2)], 40, "Traps an area in a whirl of lightning.", "Enferme une zone dans un tourbillon de foudre.", 100, 15),
+   C(2902, "AniBtlCraft02", "Zero Arts", "Arts zéro", 0x0B, 0, 1, [up(ATS), up(SPD), (INSIGHT, 0, 3, 0)], 40, "His orbment, tuned beyond its limits.", "Son orbement, poussé au-delà de ses limites."),
+   C(2604, "AniBtlCraft03", "Bracer's Aid", "Secours du bracelier", 0x0F, 100, 5, [(HP, 30, 0, 0), (CP, 10, 0, 0)], 40, "Protecting people comes first.", "Protéger les gens passe avant tout."),
+   C(2170, "AniBtlSCraft00", "Zero Volt", "Volt zéro", 0x1F, 100, 100, [M(275)], 100, "A storm cast with no chant at all.", "Une tempête déchaînée sans la moindre incantation.", 0, 0, 40, True)]),
+ E(43, "Vita", "chr045", gid=124, donor=5, stats=5, field=5, anims=("chr005", "chr018", "chr022"), height=1.0, story=True, arts=True,
+   effects=[fx(130, "atk005")], hit=Hit(858, 1250, eff(130, 3, "", (-0.2, 0.85, 1.1), (-60.0, -25.0, -65.0))),
+   spells=[Spell("AniBtlCraft00", [on(TARGET, "mgph00_00", 0, 0x2000003, "", (0.0, 0.2, 0.0), 2)], [800, 1800, 2600, 3400], chant=300),
+           Spell("AniBtlCraft01", [on(ME, "mgwa01_00", 0, 3, "", (0.0, 0.1, 2.0), 2)], [1400]),
+           Spell("AniBtlCraft02", [on(TARGET, "mgwa02_00"), on(TARGET, "mgwa02_01", 2498)], [2631, 3396, 3762], chant=1000, view=(8.0, -30.0, 18.0, 1.5), grand=True),
+           Spell("AniBtlSCraft00", [on(TARGET, "mgti01_00"), on(TARGET, "mgti01_02")], [2066, 2566, 2899, 3232, 3565, 4231, 4897], chant=2200, view=(12.0, 0.0, 13.0, 2.0), grand=True)],
+   weapon=(1332, 610, 0x0C, 4.0, 3, "Grianos", "Grianos", "The staff of the Azure Abyss, named after her familiar.", "Le bâton de l'Abysse azur, qui porte le nom de son familier."),
+   female=1, kit=(414, 514, 3225, 3223), quartz=(3599, 3598, 3521, 3558, 3481, 3580, 3583),
+   order=O(ATTACK, 60, 8, 4, "Mystic Art: Blue Peacock", "Art occulte : Paon bleu", "The Azure Abyss spreads her wings.", "L'Abysse azur déploie ses ailes.", [up(ATS, 2, 3), (EP, 20, 0, 0)]),
+   crafts=[
+   C(2103, "AniBtlCraft00", "Dancing Blades", "Danse des lames", 0x0F, 100, 5, [M(110), (KO, 20, 0, 0)], 40, "Illusory blades dance around the target.", "Des lames illusoires dansent autour de la cible.", 50, 25, 25),
+   C(2103, "AniBtlCraft01", "Frozen Prison", "Prison de glace", 0x0F, 100, 5, [M(130), (FREEZE, 100, 3, 0)], 60, "Locks the area in magical ice.", "Emprisonne la zone dans une glace magique.", 200, 20),
+   C(2103, "AniBtlCraft02", "Mizutori Kagura", "Mizutori Kagura", 0x0F, 100, 10, [M(170), (CONFUSE, 100, 3, 0)], 80, "The bewitching dance of the azure bird.", "La danse envoûtante de l'oiseau d'azur.", 100, 20),
+   C(2170, "AniBtlSCraft00", "Aria of the Abyss", "Aria des Abysses", 0x1F, 100, 100, [M(300)], 100, "The diva's song, from the bottom of the abyss.", "Le chant de la diva, monté du fond de l'abîme.", 0, 0, 40, True)]),
 ]
+ENEMIES[-1].hit.speed_battle = 1.3
+
+# --- les memes avec le pack de Cold Steel IV (tools/cs4_pack.py) : leurs vrais combats, leurs crafts et leurs voix.
+# Puissances, zones, couts et effets : ceux du 4. Le mod prend ces fiches a la place des precedentes si le pack est installe.
+YES = "oui"   # desequilibre : chance ordinaire
+CS4 = [
+ E(42, "Toval", "chr046", gid=125, donor=19, stats=19, field=24, anims=("chr024", "chr006"), height=1.05, story=True, model="C_CHR04T",
+   effects=[CHARGE, fx(130, "atk046b"), fx(131, "atk046"), fx(132, "atk046c")],
+   hit=Hit(500, 550, eff(131, 3, "", (0.0, 1.4, 0.3), (0.0, 17.0, -57.0))),
+   spells=[Spell("AniBtlCraft03", [on(TARGET, "mgwa05_00", 0, 3, "", (0.0, 0.05, 0.0))], [1000], chant=400, heal=True, tail=800)],
+   weapon=(1302, 560, 0x0A, 3.0, 1, "Stun Rod", "Matraque orbale", "The orbal stun rod of the Zero Artisan.", "La matraque orbale de « l'Artisan zéro »."),
+   female=0, kit=(418, 518, 3224, 3215), quartz=(3599, 3598, 3521, 3558, 3585, 3545, 3583),
+   order=O(CAST, 0, 4, 5, "Spiral Arts", "Arts en spirale", "Everyone casts as fast as the Zero Artisan.", "Tous incantent aussi vite que l'Artisan zéro.", [(EP, 100, 0, 0)]),
+   crafts=[
+   C(2500, "AniBtlCraft00", "Double Strike", "Double impact", 0x0A, 3, 0, [P(120), (IMPEDE, 100, 0, 0), (SEAL, 20, 2, 0)], 20, "Two rapid strikes that hinder movement.", "Deux coups rapides qui entravent les mouvements.", 0, 20, 25),
+   C(2500, "AniBtlCraft01", "Dizzying Blow", "Coup étourdissant", 0x0A, 3, 0, [P(140), (FAINT, 20, 2, 0), (BALANCE, 100, 2, 0)], 40, "A heavy blow that knocks the target senseless.", "Un coup puissant qui sonne sa cible.", 100, YES, 25),
+   C(2103, "AniBtlCraft02", "Sphere Break", "Rupture sphérique", 0x0E, 6, 5, [M(160), (MUTE, 100, 2, 0), up(ADF_DOWN, 4, 2)], 60, "A field of energy that seals arts.", "Un champ d'énergie qui scelle les arts.", 0, YES),
+   C(2604, "AniBtlCraft03", "Bracer's Aid", "Secours du bracelier", 0x0F, 100, 5, [(HP, 30, 0, 0), (CP, 10, 0, 0)], 40, "Protecting people comes first.", "Protéger les gens passe avant tout."),
+   C(2170, "AniBtlSCraft00", "Rebellion Storm", "Tempête rebelle", 0x1F, 100, 100, [M(300)], 100, "Spheres of compressed wind fall on every enemy.", "Des sphères de vent comprimé s'abattent sur tous les ennemis.", 0, 0, 40, True)]),
+ E(43, "Vita", "chr045", gid=124, donor=5, stats=5, field=5, anims=("chr005", "chr018", "chr022"), height=1.0, story=True, model="C_CHR04V", fan=True,
+   effects=[fx(130, "atk045_1")], hit=Hit(750, 1400, eff(130, 3)),
+   weapon=(1332, 610, 0x0C, 4.0, 3, "Azure Fan", "Éventail d'azur", "The fan of the Azure Abyss, sharper than any blade.", "L'éventail de l'Abysse azur, plus tranchant qu'une lame."),
+   female=1, kit=(414, 514, 3225, 3223), quartz=(3599, 3598, 3521, 3558, 3481, 3580, 3583),
+   order=O(ATTACK, 100, 8, 5, "Azure Feathers", "Plumes d'azur", "The Azure Abyss spreads her wings.", "L'Abysse azur déploie ses ailes.", []),
+   crafts=[
+   C(2103, "AniBtlCraft00", "Dancing Blades", "Danse des lames", 0x0E, 6, 5, [P(130)], 40, "A dance of blades that slices everything around.", "Une danse de lames qui taille tout sur son passage.", 0, 25, 25),
+   C(2103, "AniBtlCraft01", "Frozen Prison", "Prison de glace", 0x0E, 6, 5, [M(140), (FREEZE, 100, 2, 0)], 60, "Locks the area in otherworldly ice.", "Emprisonne la zone dans une glace d'un autre monde.", 150, YES),
+   C(2170, "AniBtlCraft02", "Invoke Grianos", "Invocation de Grianos", 0x1F, 100, 100, [M(185), (MUTE, 100, 4, 0)], 80, "Calls an illusion of her familiar down on the field.", "Fait surgir l'illusion de son familier sur le champ de bataille.", 0, YES),
+   C(2902, "AniBtlTensionMax", "Azure Veil", "Voile d'azur", 0x0B, 0, 1, [up(ATS), up(ADF), (EP, 10, 0, 0)], 40, "Draws power from the bottom of the abyss.", "Puise sa force au fond de l'abîme."),
+   C(2170, "AniBtlSCraft00", "Aria of the Abyss", "Aria des Abysses", 0x1F, 100, 100, [M(320)], 100, "The diva's song drags every enemy into the abyss.", "Le chant de la diva entraîne tous les ennemis dans l'abîme.", 0, 0, 40, True)]),
+]
+for e in CS4: e.battle_effects = e.effects; e.hit.speed_battle = e.hit.speed = 1.3 if e.fan else 1.5
 
 # --- textes des crafts, dans la presentation du jeu -----------------------------------------
 RANK = [(180, "S+"), (170, "S"), (160, "A+"), (150, "A"), (140, "B+"), (130, "B"), (120, "C+"), (110, "C"), (100, "D")]
@@ -155,7 +254,7 @@ AIL = {11: ("Seal", "Paralysie"), 12: ("Mute", "Silence"), 13: ("Blind", "Aveugl
        16: ("Freeze", "Gerçure"), 17: ("Petrify", "Pétrification"), 18: ("Faint", "Évanouissement"), 19: ("Confuse", "Confusion"),
        20: ("Deathblow", "Mort instantanée"), 21: ("Nightmare", "Cauchemar"), 26: ("Balance Down", "Déséquilibre"), 29: ("Vanish", "Disparition")}   # noms de l'exe
 ST = {0: ("STR", "PUI"), 1: ("DEF", "DÉF"), 2: ("ATS", "PSA"), 3: ("ADF", "DFA"), 4: ("SPD", "VIT"), 5: ("MOV", "DPL")}
-def rank(p, s): return ({300: "4S", 275: "SSS+", 250: "SSS"} if s else {}).get(p) or next(n for v, n in RANK if p >= v)
+def rank(p, s): return ({320: "4S+", 300: "4S", 275: "SSS+", 250: "SSS"} if s else {}).get(p) or next(n for v, n in RANK if p >= v)
 def describe(c, l):
     fr = l == 1; hl = lambda t: "#11C%s#0C" % t; size = "ZERO SMALL"
     a = c.area; zone = "S" if a <= 4 else "M" if a <= 6 else "L" if a <= 8 else "LL"
@@ -166,7 +265,7 @@ def describe(c, l):
     out, ups, buff = [], {}, []
     kind = c.fx[0][0]
     if kind in (1, 2):
-        u = ("Non" if fr else "No") if c.s_craft or c.unb == 0 else "+%d%%" % c.unb
+        u = ("Oui" if fr else "Yes") if c.unb == YES else ("Non" if fr else "No") if c.s_craft or c.unb == 0 else "+%d%%" % c.unb
         out.append("%s (#11C#240I%s#0C#11C#242I%s#0C#11C#244I%s#0C)" % (("Physique", "Magique")[kind - 1] if fr else ("Physical", "Magical")[kind - 1],
                    rank(c.fx[0][1], c.s_craft), next(n for v, n in BREAK if c.brk >= v), u))
     else: out.append("Soutien" if fr else "Support")
@@ -180,6 +279,9 @@ def describe(c, l):
         elif t in AIL: buff.append(AIL[t][l] + (" (%d%%)" % v1 if t in (20,) or v1 < 100 else ""))
         elif t == 25: buff.append("Entrave" if fr else "Impede")
         elif t == 73: buff.append("Accélération" if fr else "Accelerate")
+        elif t == INSIGHT: buff.append(("Illumination (%s)" if fr else "Insight (%s)") % turn(v2))
+        elif t == CP: buff.append(("PC+%d" if fr else "CP+%d") % v1)
+        elif t == EP: buff.append(("Rend %d%% PE" if fr else "Restores %d%% EP") % v1)
         elif t == 103: buff.append(("Rend %d%% PV" if fr else "Restores %d%% HP") % v1)
         elif t == 115: buff.append(("PC+%d (%s)" if fr else "CP+%d (%s)") % (v1, turn(v2)))
         elif t == 170: buff.append("Bloque 1 attaque" if fr else "Blocks 1 attack")
@@ -189,6 +291,25 @@ def describe(c, l):
         buff.append("%s%s%s (%s)" % ("/".join(l2), "↑" if gain else "↓", amount, turn(n)))
     if buff: out.append(hl("/".join(buff)))
     return "[ " + " - ".join(out) + " ]\n  " + (c.tfr if fr else c.ten)
+
+def describe_order(o, l):
+    fr = l == 1; hl = lambda t: "#11C%s#0C" % t
+    head = {ATTACK: ("Attack", "Attaque", "Damage+%d%%", "Dégâts+%d%%", 0), BREAK_: ("Break", "Rupture", "Break damage+%d%%", "Dégâts de Rupture+%d%%", 0),
+            GUARD: ("Defense", "Défense", "%d%% damage reduction", "Dégâts reçus -%d%%", 1), SPEED: ("Speed", "Vitesse", "Delay -%d%%", "Délai -%d%%", 1),
+            CRITICAL: ("Strike", "Frappe", "Critical+%d%%", "Critique+%d%%", 0), EVADE: ("Special", "Spécial", "%d%% evade", "Esquive %d%%", 0),
+            CAST: ("Magic", "Magie", "Cast time -%d%%", "Incantation -%d%%", 1)}[o.base]
+    what = head[2 + fr] % (100 - o.value if head[4] else o.value)
+    out = ["%s (%s/%s)" % (head[fr], hl(("%d tours" if fr else "%d turns") % o.turns), hl(what))]
+    ups = {}
+    for t, v1, v2, _ in o.fx:
+        if 65 <= t <= 70: ups.setdefault((v1, v2), []).append(ST[t - 65][l])
+        elif t == INSIGHT: out.append(hl("Illumination (%d tours)" % v2 if fr else "Insight (%d turns)" % v2))
+        elif t == ACCEL: out.append(hl("Célérité" if fr else "Accelerate"))
+        elif t == CP: out.append(hl(("PC+%d" if fr else "CP+%d") % v1))
+        elif t in (HP, EP): out.append(hl(("Rend %d%% " if fr else "Restores %d%% ") % v1 + {HP: ("HP", "PV"), EP: ("EP", "PE")}[t][l]))
+        else: raise SystemExit("ordre sans texte : %d (%s)" % (t, o.en))
+    for (v, n), l2 in ups.items(): out.append(hl("%s↑(%s) (%s)" % ("/".join(l2), "SML"[v - 999991], ("%d tours" if fr else "%d turns") % n)))
+    return "[ " + " - ".join(out) + " ]\n  " + (o.tfr if fr else o.ten)
 
 # --- clips ----------------------------------------------------------------------------------
 def clip_table(d):
@@ -208,23 +329,27 @@ def main():
     cpp = ["// Generated by tools/make_enemies.py: do not edit. Sheets, crafts and animation functions of the",
            "// playable enemies. The functions are this mod's own (tools/enemy_anim.py), assembled offline.", '#include "enemies.h"', "", "namespace enemies {", "namespace {", ""]
     q = lambda s: '"' + "".join(ch if 32 <= ord(ch) < 127 and ch not in '"\\' else "\\n" if ch == "\n" else "\\" + ch if ch in '"\\' else "".join("\\%03o" % b for b in ch.encode()) for ch in s) + '"'
-    sheets = []; report = []
+    sheets = []; sheets4 = []; report = []
     def fnv(b):
         h = 0xCBF29CE484222325
         for c in b: h = (h ^ c) * 0x100000001B3 & 0xFFFFFFFFFFFFFFFF
         return h
-    for e in ENEMIES:
-        d = sen.script(e.script); have = sen.table(d); d_fr = sen.script(e.script, "fr"); assert have == sen.table(d_fr)
+    if not os.path.exists(cs4_pack.GAME4): raise SystemExit("Cold Steel IV doit etre installe : les fiches de Toval et de Vita s'appuient sur ses scripts")
+    for e in ENEMIES + CS4:
+        d = cs4_pack.merged(e.script)[0] if e.model else sen.script(e.script); have = sen.table(d); d_fr = d if e.model else sen.script(e.script, "fr"); assert have == sen.table(d_fr)
         for c in (e.script, *e.anims, "chr001"): tables.setdefault(c, clip_table(sen.script(c)))
-        own = tables[e.script]; loaded = {k for k, v in own.items() if any(m in (1, 256) for m, _ in v)}
+        own = clip_table(d) if e.model else tables[e.script]; loaded = {k for k, v in own.items() if any(m in (1, 256) for m, _ in v)}
         clips, by = [], {}
         # Poses : le premier preteur qui a le clip impose l'enchainement et fournit tous ses clips.
         for what, order, key in (("win", WIN, "BTL_WIN"), ("level", LEVEL, "BTL_LEVELUP")):
-            who = next(c for c in e.anims if lend(c, key, 256)); seq = order.get(who, order[""]); setattr(e, what, seq)
+            who = "" if e.model and key in loaded else next(c for c in e.anims if lend(c, key, 256)); seq = order.get(who, order[""]); setattr(e, what, seq)
             for n in dict.fromkeys(c[0] for c in seq):
                 if n in loaded: continue
                 clips.append((256, lend(who, n, 256), n)); by.setdefault(clips[-1][1], []).append(n)
-        for mask, names in ((1, FIELD), (256, BATTLE), (2, ["BTL_FLOAT", "BTL_CRUCIFIXION"]), (4, RIDE)):
+        for n in STORY + BATTLE if e.story else ():   # ses propres poses de scene, chargees avec le reste
+            if n in own and n not in loaded:
+                clips.append((256, own[n][0][1], n)); by.setdefault(own[n][0][1], []).append(n); loaded.add(n)
+        for mask, names in ((1, FIELD), (256, BATTLE + STORY * e.story), (2, ["BTL_FLOAT", "BTL_CRUCIFIXION"]), (4, RIDE)):
             for n in names:
                 if n in (own if mask in (2, 4) else loaded): continue
                 src = next((p for c in (*e.anims, *(("chr001",) if mask == 4 else ())) for p in [lend(c, n, mask)] if p), None)
@@ -248,7 +373,7 @@ def main():
             for op, _, r in sen.decode(bytes(x.b), a, end)[0]:
                 if op == 0x2C and r[1].strip("'") not in e.clips and not r[1].startswith(("'HORSE", "'BIKE")) and r[1].strip("'") not in own: raise SystemExit("%s/%s : clip absent %s" % (e.script, n, r[1]))
                 if op in (2, 4) and r[0] == 11 and r[1].strip("'").replace("_org", "") not in {**have, **x.names}: raise SystemExit("%s/%s : fonction absente %s" % (e.script, n, r[1]))
-        tag = "k" + e.name
+        tag = "k" + e.name + "Cs4" * bool(e.model)
         cpp += ["// %s: %d functions, %d clips lent by %s" % (e.name, len(x.names), len(clips), ", ".join("%s (%d)" % (p, len(n)) for p, n in by.items())),
                 "const uint8_t %sCode[] = {" % tag]
         cpp += ["    " + ",".join(map(str, x.b[i:i + 40])) + "," for i in range(0, len(x.b), 40)] + ["};"]
@@ -261,13 +386,17 @@ def main():
             fx4 = (c.fx + [(0, 0, 0, 0)] * 4)[:4]; assert len(c.fx) <= 4
             cpp.append("    {%d, %d, %d, %s,\n     {%s, %s},\n     {%s,\n      %s},\n     0x%02X, %s, %d, {%s}, %d, %d, %d, %d}," % (
                 c.id, c.base, 10 if c.s_craft else i, q(c.ani), q(c.en), q(c.fr), q(describe(c, 0)), q(describe(c, 1)), c.shape, "%.1ff" % c.rng, c.area,
-                ", ".join("{%d, %d, %d}" % f[:3] for f in fx4), c.cp, 10 if c.shape == 0x0B and c.rng == 0 else c.delay, c.brk if c.fx[0][0] in (1, 2) else 0xFFFF, 255 if c.fx[0][0] not in (1, 2) or c.s_craft or not c.unb else c.unb))
-        cpp += ["};", ""]
+                ", ".join("{%d, %d, %d}" % f[:3] for f in fx4), c.cp, 10 if c.shape == 0x0B and c.rng == 0 else c.delay, c.brk if c.fx[0][0] in (1, 2) else 0xFFFF, 255 if c.fx[0][0] not in (1, 2) or c.s_craft or not c.unb else 0 if c.unb == YES else c.unb))
+        o = e.order; o.id = ids + 30; assert len(o.fx) <= 4 and o.value >= 0
+        cpp += ["};", "const Order %sOrder = {%d, %d, %d, %d, %d, {%s, %s},\n    {%s,\n     %s},\n    {%s}};" % (tag, o.id, o.base, o.cost, o.turns, o.value, q(o.en), q(o.fr),
+                q(describe_order(o, 0)), q(describe_order(o, 1)), ", ".join("{%d, %d, %d}" % f[:3] for f in (o.fx + [(0, 0, 0, 0)] * 4)[:4])), ""]
+        if e.outfits: cpp[-1:] = ["const Outfit %sOutfits[] = {" % tag] + ["    {%d, %s, {%s, %s}, {%s, %s}}," % (1520 + 4 * (e.id - 28) + i, *map(q, f))
+                                                                    for i, f in enumerate(e.outfits)] + ["};", ""]
         w = e.weapon
-        sheets.append('    {%d, %d, "%s", "%s", %d, %d, %d, %d,\n     {%d, %d, %d, 0x%02X, %.1ff, %d, {%s, %s}, {%s, %s}},\n     %sCrafts, %d, %sCode, sizeof(%sCode), %sJumps, %d, %sFuncs, %d, %sClips, %d,\n     {%d, %d}, {0x%016Xull, 0x%016Xull}},' % (
-            e.id, e.gid, e.name, e.script, e.donor, e.stats, e.field, e.female, 1480 + e.id - 28, *w[:5], *map(q, w[5:]), tag, len(e.crafts), tag, tag, tag, len(x.rel), tag, len(x.names), tag, len(clips), len(d), len(d_fr), fnv(d), fnv(d_fr)))
-        report.append("%-11s %5d octets, %d fonctions, %d clips pretes" % (e.name, len(x.b), len(x.names), len(clips)))
-    cpp += ["}  // namespace", "", "const Enemy kEnemies[] = {"] + sheets + ["};", "const size_t kEnemyCount = sizeof(kEnemies) / sizeof(kEnemies[0]);", "", "}  // namespace enemies", ""]
+        (sheets4 if e.model else sheets).append('    {%d, %d, "%s", "%s", %d, %d, %d, %d,\n     {%d, %d, %d, 0x%02X, %.1ff, %d, {%s, %s}, {%s, %s}},\n     %sCrafts, %d, &%sOrder, %s, %d, %sCode, sizeof(%sCode), %sJumps, %d, %sFuncs, %d, %sClips, %d,\n     {%d, %d}, {0x%016Xull, 0x%016Xull}, %s},' % (
+            e.id, e.gid, e.name, e.script, e.donor, e.stats, e.field, e.female, 1480 + e.id - 28, *w[:5], *map(q, w[5:]), tag, len(e.crafts), tag, tag + "Outfits" if e.outfits else "nullptr", len(e.outfits), tag, tag, tag, len(x.rel), tag, len(x.names), tag, len(clips), len(d), len(d_fr), fnv(d), fnv(d_fr), q(e.model) if e.model else "nullptr"))
+        report.append("%-11s %5d octets, %d fonctions, %d clips pretes" % (tag[1:], len(x.b), len(x.names), len(clips)))
+    cpp += ["}  // namespace", "", "Enemy kEnemies[] = {"] + sheets + ["};", "const size_t kEnemyCount = sizeof(kEnemies) / sizeof(kEnemies[0]);", "", "const Enemy kCs4Enemies[] = {"] + sheets4 + ["};", "const size_t kCs4EnemyCount = sizeof(kCs4Enemies) / sizeof(kCs4Enemies[0]);", "", "}  // namespace enemies", ""]
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/enemies_data.cpp"); text = "\n".join(cpp)
     if sys.argv[1:] == ["verifie"]:
         same = os.path.exists(path) and open(path).read() == text; print("enemies_data.cpp", "a jour" if same else "PERIME"); return not same

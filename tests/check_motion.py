@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Every clip played by the functions the mod adds exists, normal attacks really move when they land,
 and poses played once are not still pictures. Usage: check_motion.py <folder> [enemy script ...]
-(<folder> is written by tests.exe <game> <folder>)."""
+(<folder> is written by tests.exe <game> <folder>). "chr045cs4=<pack>": the sheet that goes with the
+Cold Steel IV pack, <pack> being the folder written by check_cs4.py."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
-import sen
+import cs4_pack, sen
 from enemy_anim import BATTLE
-from make_enemies import ENEMIES, clip_table
+from make_enemies import CS4, ENEMIES, clip_table
 from motion import STEP, Clips
 
-clips, bad, played = Clips(), 0, 0
+asked = dict(a.partition('=')[::2] for a in sys.argv[2:]); clips, bad, played = Clips(next(filter(None, asked.values()), None)), 0, 0
 def problem(*a):
     global bad; bad += 1; print('BAD', *a)
-for e in ENEMIES:
-    if sys.argv[2:] and e.script not in sys.argv[2:]: continue
-    d = open(f'{sys.argv[1]}/{e.script}_en.dat', 'rb').read(); T, was, table = sen.table(d), sen.table(sen.script(e.script)), clip_table(d)
+for e in ENEMIES + CS4:
+    file = e.script + 'cs4' * bool(e.model)
+    if file not in asked if asked else e.model: continue
+    d = open(f'{sys.argv[1]}/{file}_en.dat', 'rb').read(); T, was, table = sen.table(d), sen.table(cs4_pack.merged(e.script)[0] if e.model else sen.script(e.script)), clip_table(d)
     def get(clip): return next((m for _, p in table.get(clip, []) for m in [clips(p, clip)] if m), None)
     for c in BATTLE:
         if not get(c) and (c, e.name) != ('BTL_MOVE', 'McBurn'): problem(e.name, 'missing', c)

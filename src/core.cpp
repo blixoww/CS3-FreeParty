@@ -380,9 +380,14 @@ void Tick() {
   changed |= KeepPartyConsistent();
   changed |= RunPendingRequest();
 
-  if (g_snap.inGame && g_enemyTables)
+  if (g_snap.inGame && g_enemyTables && !game::InBattle())
     for (auto id : game::ReadParty())
-      if (enemies::Find(id)) game::OpenQuartzSlots(id);
+      if (enemies::Find(id)) {
+        game::OpenQuartzSlots(id);
+        game::FillEmptyOrbment(id);
+        game::LearnBraveOrder(id);
+        game::GiveOutfits(id);
+      }
   if (g_actorsPending && g_snap.inGame && !game::InBattle()) UpdateActors();
   hook::RepairEnemyActors();
   hook::FlyEnemies(g_savedLeader != 0xFFFF);
@@ -500,6 +505,15 @@ void Hook(HWND hwnd) {
   Log("hooked game window %p (unicode=%d)", hwnd, g_unicodeWnd);
 }
 
+// The folder above bin\\x64, where the game's program is.
+std::wstring GameDir() {
+  wchar_t path[MAX_PATH] = {};
+  GetModuleFileNameW(nullptr, path, MAX_PATH);
+  std::wstring dir = path;
+  for (int i = 0; i < 3; ++i) dir.resize(std::min(dir.find_last_of(L'\\'), dir.size()));
+  return dir;
+}
+
 DWORD WINAPI BootThread(LPVOID) {
   std::string why;
   bool ok = game::CheckVersion(&why);
@@ -511,6 +525,7 @@ DWORD WINAPI BootThread(LPVOID) {
   if (ok) {
     Log("game version OK");
     bool hooked = hook::InstallPartyActorHook();
+    aniscript::LoadPack(GameDir());
     const bool scripts = aniscript::InstallHooks();
     const bool enemiesOn = hook::InstallMapStartHook(&BeforeMap) && hook::InstallChatterHook() && scripts;
     if (enemiesOn) portraits::Start();

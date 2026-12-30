@@ -18,7 +18,8 @@ constexpr uint32_t kOffTextures = 0x4648;   // textures loaded by name
 constexpr uint32_t kOffParty = 0x34E220;    // DynArray of u16
 constexpr uint32_t kOffReserve = 0x34E230;  // DynArray of u16: members not fighting
 constexpr uint32_t kOffInventory = 0x356628;
-constexpr uint32_t kOffBag = 0x356630;
+constexpr uint32_t kOffBag = 0x356630;     // { u32 count, -, item*[] }: 0x20 bytes each, id and number first (u16)
+constexpr uint32_t kOffOrders = 0x356660;  // same, brave orders learned: 0x10 bytes each, order and character first (u16)
 constexpr uint32_t kOffStats = 0x3566F0;    // per character, kStatsStride
 constexpr uint32_t kStatsStride = 0x5C;     // +0 HP, +4 max HP (u32); +8 EP, +A max, +C CP, +E max; +34 EXP; +38 level
 constexpr uint32_t kOffEquip = 0x3596F0;    // per character 10 u16: weapon, armor, boots, accessories...
@@ -26,6 +27,9 @@ constexpr uint32_t kEquipStride = 0x14;
 constexpr uint32_t kOffCrafts = 0x359AB0;   // per character DynArray of u16 (0x10 bytes)
 constexpr uint32_t kOffOrb = 0x35AAD0;      // per character 9 u16: master, sub-master, 7 quartz
 constexpr uint32_t kOffSlotLevels = 0x35A3B0;  // same layout: 0 closed, 1 open
+// The game saves the slot levels of 48 characters and nobody is number 47: its last one holds the mod's
+// "quartz already given" marks, one bit per enemy from 28 on. They follow each save.
+constexpr uint16_t kMarksChar = 47, kMarksSlot = 8, kFirstMarked = 28;
 constexpr uint32_t kOffChatter = 0x374180;     // table of the lines said in passing (t_active)
 constexpr uint32_t kOrbStride = 0x12;
 constexpr uint32_t kOffFlags = 0x35C4F8;    // per character u32

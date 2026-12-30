@@ -38,11 +38,29 @@ struct Craft {
   uint8_t unbalance;  // 255 = never
 };
 
+// Brave order: a member's one with the same main effect (`base`), and what changes.
+struct Order {
+  uint16_t id, base;
+  uint8_t cost, turns;
+  uint32_t value;  // of the main effect, in percent
+  const char* name[2];
+  const char* text[2];
+  Effect effects[4];  // given at once
+};
+
 struct Weapon {
   uint16_t id, base, power;
   uint8_t shape;  // of the normal attack
   float range;
   uint8_t area;
+  const char* name[2];
+  const char* text[2];
+};
+
+// A model of theirs the story uses, as a costume of the game's own menu.
+struct Outfit {
+  uint16_t id;  // of the item
+  const char* model;
   const char* name[2];
   const char* text[2];
 };
@@ -57,6 +75,9 @@ struct Enemy {
   Weapon weapon;
   const Craft* crafts;
   size_t craftCount;
+  const Order* order;
+  const Outfit* outfits;
+  size_t outfitCount;
   const uint8_t* code;  // animation functions, and where they hold addresses of their own
   size_t codeSize;
   const uint16_t* jumps;
@@ -67,15 +88,25 @@ struct Enemy {
   size_t clipCount;
   uint32_t scriptSize[2];  // the script these functions were made for (English, French)
   uint64_t scriptHash[2];
+  const char* model;  // null = the one of the story, C_<SCRIPT>
 };
 
-extern const Enemy kEnemies[];
+extern Enemy kEnemies[];  // changed once, before the game starts, by UseCs4
 extern const size_t kEnemyCount;
+// The same characters with what tools/cs4_pack.py takes from the player's own Cold Steel IV. Their
+// functions extend the script of the pack, not the one of the game.
+extern const Enemy kCs4Enemies[];
+extern const size_t kCs4EnemyCount;
 
 inline const Enemy* Find(uint16_t id) {
   for (size_t i = 0; i < kEnemyCount; ++i)
     if (kEnemies[i].id == id) return &kEnemies[i];
   return nullptr;
+}
+
+inline void UseCs4(const Enemy& e) {
+  for (size_t i = 0; i < kEnemyCount; ++i)
+    if (kEnemies[i].id == e.id) kEnemies[i] = e;
 }
 
 }  // namespace enemies

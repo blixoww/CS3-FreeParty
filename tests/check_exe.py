@@ -39,17 +39,21 @@ for sec, d in tbl.read(game + '/data/text/dat_en/t_item_en.tbl')[1]:
 magic = {}
 for sec, d in tbl.read(game + '/data/text/dat_en/t_magic.tbl')[1]:
     if sec == 'magic': magic.setdefault(struct.unpack_from('<H', d)[0], d)
+from make_enemies import ENEMIES
+female = {e.id: e.female for e in ENEMIES}
 c = open(root + '/src/characters.h').read()
-rows = re.findall(r'\{(\d+), L"(\w+)", \w+, (\d+), (\d+), (\d+), (\w+), (\d+), (\d+),\s*\{(.*?)\}\},', c, re.S)
-for i, name, w, a, bo, mq, s, o, q in rows:
+rows = re.findall(r'\{(\d+), L"(\w+)", \w+, (\d+), (\d+), (\d+), (\w+), (\w+), (\d+), (\d+),\s*\{(.*?)\}\},', c, re.S)
+for i, name, w, a, bo, mq, mq2, s, o, q in rows:
     enemy = int(i) >= 28  # weapon and crafts of the mod: only their ids must be free in the game
     if enemy and (int(w) in items or any(k in magic for k in range(3500 + 50 * (int(i) - 28), 3550 + 50 * (int(i) - 28)))): bad += 1; print('BAD', name, 'id taken')
-    need = ([] if enemy else [int(w)]) + [int(a), int(bo)] + ([int(mq)] if mq.isdigit() else []) + [int(x) for x in re.findall(r', (\d+)', q)]
+    need = ([] if enemy else [int(w)]) + [int(a), int(bo)] + [int(m) for m in (mq, mq2) if m.isdigit()] + [int(x) for x in re.findall(r', (\d+)', q)]
     gone = [x for x in need if x not in items]
+    # wearer, u16 +2: 0xFFFF = anybody, 0xF100 = men, 0xF101 = women, else one character only
+    if enemy: gone += [x for x in need if x in items and struct.unpack_from('<H', items[x], 2)[0] not in (0xFFFF, 0xF100 + female[int(i)])]
     owner = int(i)
     if not enemy: owner, = struct.unpack_from('<H', items[int(w)], 2)
     for m in () if enemy else (int(s), int(o)):
         if m and (m not in magic or struct.unpack_from('<H', magic[m], 2)[0] != int(i)): gone.append(m)
     if gone or owner != int(i): bad += 1; print('BAD', name, gone, 'weapon owner', owner)
-print(len(rows), 'characters checked'); bad += len(rows) != 37
+print(len(rows), 'characters checked'); bad += len(rows) != 39
 print('OK' if not bad else f'{bad} PROBLEMS'); sys.exit(bool(bad))

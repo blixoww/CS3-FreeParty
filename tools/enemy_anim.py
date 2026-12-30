@@ -23,6 +23,8 @@ def squat(bit): return [0x1C, (0xB4,), 0, bit, 0x0A, 1]
 
 # Clips qu'un membre possede et que les fonctions ci-dessous (ou celles du jeu) jouent.
 FIELD = "WAIT WAIT1 WALK RUN STOP_RUN STOP_DASH BTL_STOP_RUN BTL_STOP_DASH SQUAT SQUATa FALL LAND IDLE DISARM LADDER_START LADDER_UP LADDER_END".split()
+# Toval et Vita ne se battent jamais dans cet episode : leurs scripts n'ont que des poses de scene.
+STORY = "BTL_WAIT BTL_ATTACK BTL_DAMAGE BTL_DEAD BTL_DEADa BTL_WEAK".split()
 BATTLE = "BTL_ITEM BTL_FRONTSTEP BTL_BACKSTEP BTL_MOVE BTL_WALK BTL_ARIA BTL_ARTS BTL_ARTSa BTL_ARTSb".split()
 RIDE = ("HORSE HORSE_WALK HORSE_RUN HORSE_DASH HORSE_STOP HORSE_TURN_R HORSE_TURN_L BIKE_WAIT BIKE_WAIT_L BIKE_RUN BIKE_TILT "
         "BIKE_TILT_R BIKE_TILT_L BIKE_BACK BIKE_BACK_START BIKE_BACK_END BIKE_HANDLE_WAIT BIKE_HANDLE BIKE_SIDE_WAIT BIKE_SIDE_RUN").split()
@@ -39,11 +41,130 @@ LEVEL = {"": [("BTL_LEVELUP", 0, 0.0, None), ("BTL_LEVELUPa", 1, 0.2, 0)],
          "chr024": [("BTL_LEVELUP", 1, 0.0, 600), ("BTL_LEVELUPa", 0, 0.2, None), ("BTL_LEVELUPb", 1, 0.2, 0)]}
 
 
+def story_battle(x, e, new, camera, strike):
+    """Pour qui ne se bat jamais dans l'histoire : garde, attaque, coups recus, K.O. et crafts."""
+    h, y, ALL, OTHERS = e.hit, e.height, 0xFFF9, 0xFFF8
+    def look(*who, blend=0.25):
+        x.ins(0x36, 0); x.ins(0x33, 0x47)
+        for w in who: x.ins(0x33, 0x48, w)
+        x.ins(0x33, 0x46, blend, 6.0, 15.0)
+    def face(a, b): x.ins(0x3C, 3, ME, a, b, "", "#b", "0")
+    def each(hurt, damage, pause):
+        """Pour chaque cible, l'une apres l'autre."""
+        x.ins(0x33, 2, 0, ME); x.label("cible"); x.unless([0x1F, 0, 1], "fin")
+        if damage: x.ins(0x33, 0, TARGET, ME, 100)
+        if hurt:
+            x.ins(0x33, 1, TARGET, 0.0, 0.0, 1)
+            if damage: x.effect(1016, TARGET, 12, "NODE_CENTER", 255)
+        x.wait(pause); x.ins(0x33, 3, ME); x.ins(0x0A, 0, [0, 1, 0x18, 1]); x.jump("cible"); x.label("fin")
+    def show(who, on):
+        for bit in (64, 32): x.ins(0x35, 1 if on else 0, who, bit)
+
+    if new("BtlDefaultFace"): x.ins(0x3C, 3, ME, "2[autoE2]", "0[autoM0]", "0[autoB0]", "#b", "0"); x.ret()
+    for n, bit in (("Load", 6), ("Release", 7)):
+        if new("Ani_BT1_" + n):
+            x.ins(0x2F, bit, ME, 256)
+            if n == "Release": x.call("SpringOn")
+            x.ret()
+    if new("AniBtlInit"): x.call("AniBtlInit", where=BTLCOM); x.ret()
+    for n in ("AniBtlStart", "AniBtlReady", "AniBtlDamageVoice", "AniBtlGuardBreakVoice"):
+        if new(n): x.ret()
+    if new("AniBtlWait"): x.call("BtlDefaultFace"); x.call("SpringOn"); x.clip("BTL_WAIT", 1, 0, 0.2); x.ret()
+    if new("AniBtlTurn"): x.clip("BTL_WALK", 1, 0, 0.2); x.ret()
+    if new("AniBtlMove"): look(ME); x.ins(0x33, 0x3C, ME, 0xFFF5, 0.0, 0.5); x.call("AniBtlPace"); x.ret()
+    if new("AniBtlDamage"):
+        x.call("SpringOff"); x.call("ShowEquip"); face("B", "3"); x.clip("BTL_DAMAGE", 0, 1, 0.2); x.clip_end(); x.call("SpringOn"); x.ret()
+    if new("AniBtlDying"): x.call("AniBtlDamage"); x.wait(1000); x.ret()
+    if new("AniBtlWeak"): x.call("SpringOff"); face("B", "1"); x.clip("BTL_WEAK", 1, 0, 0.2); x.ret()
+    for n in ("AniBtlSwoon", "AniBtlDead"):
+        if new(n):
+            x.call("SpringOff"); face("B", "1"); x.clip("BTL_DEAD", 0, 1, 0.2); x.clip_end(); x.clip("BTL_DEADa", 1, 1, 0.0); x.ret()
+    if new("AniBtlCounter"): x.call("AniBtlCounter", where=BTLCOM); x.ret()
+
+    def blow(name, clip, effect=None):
+        """L'attaque normale ; avec `effect`, le meme geste pour un craft."""
+        if not new(name): return
+        if effect: x.call("AniBtlCraftBegin", where=BTLCOM); x.ins(0x32, 0x0A, ME, 144, "battle/%s.eff" % effect[0])
+        look(ME, TARGET); x.call("AniBtlPace"); x.ins(0x33, 0x3C, ME, TARGET, 0.0, 0.5)
+        if effect: x.wait(300)
+        x.clip(clip, 0, 0, 0.2, h.start); x.speed(h.speed_battle); face("6", "0"); x.wait(h.effect_at / h.speed_battle)
+        strike(2); x.sound(4021); face("6", "B"); look(TARGET, blend=0.5); x.wait((h.hit_at - h.effect_at) / h.speed_battle)
+        if effect: x.ins(0x32, 0x0C, ME, 144, TARGET, *effect[1:3], *effect[3], 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 255); x.sound(35824); x.ins(0x36, 9, 0.1, 0.1, 0.5)
+        x.ins(0x33, 4, 0); each(True, True, 100)
+        x.call("BtlDefaultFace"); x.clip_end(); x.call("AniBtlWait"); x.wait(effect[4] if effect else 500)
+        if effect: x.call("AniBtlCraftFinish", where=BTLCOM)
+        x.ret()
+    blow("AniBtlAttack", h.clip)
+    for n, *effect in e.blows: blow(n, h.clip, effect)
+
+    # Les coups successifs d'un craft font bouger les cibles pendant que la camera et les effets continuent.
+    if new("AniBtlSpellHurt"): x.ins(0x33, 4, 0); each(True, False, 30); x.ins(0x33, 2, 0, ME); x.ret()
+    for s in e.spells:
+        if not new(s.name): continue
+        x.call("AniBtlSCraftBegin" if s.grand else "AniBtlCraftBegin", where=BTLCOM)
+        files = list(dict.fromkeys(f for _, f, *_ in s.effects)); slot = {f: 144 + i for i, f in enumerate(files)}
+        for f in files: x.ins(0x32, 0x0A, ME, slot[f], f if "/" in f else "battle/%s.eff" % f)
+        def launch(f, who, flags, bone, p, place):
+            x.ins(0x32, 0x0C, ME, slot[f], who, flags, bone, *p, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, place)
+        if s.grand: show(ME, True); x.wait(1); x.ins(0x43, 100, 400, 1.0, 0)
+        else: x.ins(0x43, 101, 200, 1.0, 0); x.ins(0x43, 254, 0)
+        if not s.me: x.ins(0x33, 0x3C, ME, TARGET, 0.0, -1.0)
+        x.call("SpringOn"); x.call("ShowEquip"); face("7", "0"); x.ins(0x33, 0x47); x.ins(0x36, 0)
+        turn = (s.chant + 1400 + 999) // 1000 * 1000
+        # L'incantation : la camera tourne autour du personnage et s'approche.
+        camera(28.0, 8.0, 3.4 * y, 1.05 * y); x.ins(0x36, 0x13, ME, "", 3, 2.0, -16.0, 0.0, turn, 1); x.ins(0x36, 5, 3, 2.3 * y, turn)
+        x.clip("BTL_ARIA", 1); x.sound(35710); x.wait(s.chant)
+        x.clip("BTL_ARTS", 0, 0, 0.2); face("6", "B"); x.clip_end(); x.clip("BTL_ARTSa", 1, 0, 0.2); x.sound(35711)
+        if s.me:
+            for _, *a in s.effects: launch(*a)
+            x.ins(0x36, 9, 0.05, 0.05, 0.5); x.wait(s.hits[0]); x.ins(0x33, 0, TARGET, ME, 100); x.wait(s.tail)
+            x.call("BtlDefaultFace"); x.call("AniBtlCraftFinish", where=BTLCOM); x.ret(); continue
+        x.wait(300)
+        # Les cibles.
+        x.ins(0x43, 101, 200, 1.0, 0); x.ins(0x43, 254, 0); x.ins(0x36, 0); x.ins(0x33, 0x47)
+        if s.grand: show(ME, False); show(ALL, True)
+        if s.view:
+            tilt, side, dist, ty = s.view; length = (max(s.hits) + s.tail + 999) // 1000 * 1000
+            x.ins(0x36, 0x14, 3, TARGET, "", 0.0, ty, 0.0, 0); x.ins(0x36, 0x13, TARGET, "", 3, tilt, side, 0.0, 0, 1); x.ins(0x36, 5, 3, dist, 0)
+            x.ins(0x36, 0x11, 3, -4.0, 40.0, 0.0, length, 1); x.ins(0x36, 0x16, 3, -0.2 * dist, length)
+        else:
+            if any(a[1] == ME for _, *a in s.effects): x.ins(0x33, 0x48, ME)
+            x.ins(0x33, 0x48, ALL); x.ins(0x33, 0x46, 0.0, 6.0, 15.0)
+        now = 0
+        for at, what in sorted([(t, a) for t, *a in s.effects] + [(t, None) for t in s.hits[:-1]], key=lambda q: (q[0], q[1] is not None)):
+            if at > now: x.wait(at - now); now = at
+            if what: launch(*what)
+            else: x.ins(0x1E, ME, 2, OWN, "AniBtlSpellHurt"); x.ins(0x36, 9, 0.1, 0.1, 0.5)
+        x.wait(s.hits[-1] - now); x.ins(0x36, 9, 0.2, 0.2, 0.8)
+        if s.grand:   # AniBtlSCraftFinish inflige lui-meme les degats, une fois le decor revenu
+            x.ins(0x1E, ME, 2, OWN, "AniBtlSpellHurt"); x.wait(s.tail); x.ins(0x43, 3, 1000, 1.0, 0); x.ins(0x43, 255, 0, 0)
+            show(ME, True); x.clip("BTL_WAIT", 1, 0, 0.0); x.call("BtlDefaultFace"); x.call("AniBtlSCraftFinish", where=BTLCOM); x.ret(); continue
+        if not s.heal: x.sound(35824); x.ins(0x33, 4, 0)
+        each(not s.heal, True, 60); x.wait(s.tail); x.call("BtlDefaultFace"); x.call("AniBtlCraftFinish", where=BTLCOM); x.ret()
+
+    # --- poses demandees par une scene
+    for n, clips in (("Aria", ("BTL_ARIA",)), ("Arts", ("BTL_ARTS", "BTL_ARTSa")), ("Attack", (h.clip, "BTL_WAIT")), ("Damage", ("BTL_DAMAGE", "BTL_WAIT")),
+                     ("Dead", ("BTL_DEAD", "BTL_DEADa")), ("Deada", ("BTL_DEADa",)), ("Weak", ("BTL_WEAK",)), ("WeakDamage", ("BTL_DAMAGE", "BTL_WEAK"))):
+        if not new("AniEv" + n): continue
+        for i, c in enumerate(clips): x.clip(c, i == len(clips) - 1, 0, 0.2); x.clip_end()
+        x.ret()
+
+
 class Hit:
     """Attaque normale : clip, instants (ms) de l'effet et du coup, effet (operandes apres le personnage)."""
     def __init__(s, effect_at, hit_at, effect, clip="BTL_ATTACK", start=-1.0, speed=2.0, shot=False, field=None):
         s.effect_at, s.hit_at, s.effect, s.clip, s.start, s.speed, s.shot = effect_at, hit_at, effect, clip, start, speed, shot
         s.field = field   # effet sur le terrain, s'il differe
+        s.speed_battle = 1.0
+
+
+class Spell:
+    """Craft de Toval ou de Vita : sa propre incantation, puis des effets que le jeu a deja (arts et crafts).
+    effects : (ms, fichier, sur, drapeaux, os, position, place) ; hits : instants des coups en ms, le dernier inflige
+    les degats ; view : (inclinaison, cote, distance, hauteur) de la camera sur la cible, None = vue d'ensemble ;
+    grand : decor noir, comme un art majeur ou un S-craft ; me : sur soi ; heal : soin."""
+    def __init__(s, name, effects, hits, chant=700, view=None, grand=False, me=False, heal=False, tail=1000):
+        s.name, s.effects, s.hits, s.chant, s.view, s.grand, s.me, s.heal, s.tail = name, effects, hits, chant, view, grand, me, heal, tail
 
 
 def build(e, have, voices):
@@ -56,6 +177,14 @@ def build(e, have, voices):
     h, y = e.hit, e.height
     fly = e.script in FLYING
     attack = voices.get("AniBtlAttack", [])
+    start = voices.get("AniBtlStart", [])[:1]   # aucune voix de combat pour Toval et Vita
+    def rest(stance):
+        """Sa pose de repos ; en garde, les scripts de Toval et de Vita ne connaissent pas la leur."""
+        if e.story and stance: x.clip("BTL_WAIT", 1); x.clip_end()
+        else: x.call("AniWait_org")
+    def fan(clip):
+        """L'eventail de Vita s'ouvre et se ferme avec ses gestes."""
+        if e.fan: x.ins(0x76, ME, "R_hand_point", clip, 256, 0.0, -1.0, -1.0, -1.0)
     def hover(blend): x.ins(0x80, blend); x.clip("BTL_WAIT", 1); x.clip_end(); x.ret()
     def reset(*regs):
         for r in regs: x.work(r, 0)
@@ -78,6 +207,7 @@ def build(e, have, voices):
             x.ins(0x31, 0, model); x.ins(0x30, 0, ME, model, point, *[0.0] * 6, 1.0, 1.0, 1.0)
             x.ins(0x2A, 0, ME, "", point, on); x.ins(0x76, ME, point, "equip", 256, 0.0, -1.0, -1.0, -1.0)
         if weapon: x.call("AniAttachMainWeapon")
+        if weapon and e.story: x.call("EraseEquip")   # l'histoire les montre sans arme, sauf quand elle la sort
     new("Init", True); load(e.own_init)
     if e.own_init: x.ins(0x04, OWN, "AniWait")
     else: x.ins(0x04, OWN, "Init_org")
@@ -101,7 +231,7 @@ def build(e, have, voices):
         for state, clip, blend in ((1, "STOP_RUN", 0.15), (2, "STOP_DASH", 0.1)):
             x.unless(work_is(6, state), prefix + clip); reset(6); x.ins(0x80, blend)
             if state == 2: x.ins(0xAD, 2, 0.1)
-            x.clip(prefix + clip); x.wait(250); reset(*more); x.ins(0x80, 0.5); x.call("AniWait_org"); x.ret()
+            x.clip(prefix + clip); x.wait(250); reset(*more); x.ins(0x80, 0.5); rest(prefix); x.ret()
             x.label(prefix + clip)
     if fly:
         x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "range"); x.call("ShowEquip"); x.jump("vol")
@@ -109,7 +239,7 @@ def build(e, have, voices):
         x.label("vol"); reset(6, 7); hover(0.4)
     else:
         x.call("SpringOn"); x.unless(IN_BATTLE_STANCE, "repos"); x.call("ShowEquip"); brake("BTL_")
-        x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
+        x.ins(0x80, 0.2); rest(True); x.ret()
     x.label("repos"); x.call("EraseEquip"); brake("", 7); reset(6, 7); x.ins(0x80, 0.2); x.call("AniWait_org"); x.ret()
 
     if fly:   # lancee par le mod quand il met le registre : quitte le sol sans attendre un deplacement
@@ -137,6 +267,9 @@ def build(e, have, voices):
         x.label("vol"); x.call("SpringOff"); reset(6); x.unless(playing("BTL_MOVE"), "lance"); x.jump("suite")
         x.label("lance"); x.ins(0x80, 0.3); x.clip("BTL_MOVE", 1)
         x.label("suite"); x.speed(0.8); x.clip_end(); x.ret(); x.label("sol")
+    if e.story:
+        x.unless(IN_BATTLE_STANCE, "range"); x.call("SpringOff"); x.call("ShowEquip"); reset(6)
+        x.ins(0x80, 0.2); x.clip("BTL_WALK", 1); x.clip_end(); x.ret(); x.label("range")
     reset(6); x.ins(0x80, 0.2); x.call("AniWalk_org"); x.ret()
     if new("AniBack"):
         x.ins(0x80, 0.2); x.clip("WALK", 1, 0, -2.0, -1 / 30, -1 / 30, -1 / 30, mid=1)
@@ -174,7 +307,7 @@ def build(e, have, voices):
         if dash:   # se porte sur l'ennemi pris pour cible
             x.ins(0x4C, ME, 0.5, 0.7, 1.0, 0, 3); x.ins(0x4C, ME, 0.0, 0.0, 0.0, 300, 3); x.sound(4032)
         x.ins(0x3C, 3, ME, "6", "1", "", "#b", "0")
-        x.ins(0x80, 0.1); x.clip(h.clip, 0, 1, -2.0, h.start); x.speed(speed)
+        fan("btlattack_eq"); x.ins(0x80, 0.1); x.clip(h.clip, 0, 1, -2.0, h.start); x.speed(speed)
         if not h.shot and not dash: x.ins(0x40, ME, 0xFE00, 0.0, 0.0, 0.7, 6.0, 0, 0)
         x.voice(*attack[:3])
         if h.effect_at: x.wait(h.effect_at / speed)
@@ -218,12 +351,15 @@ def build(e, have, voices):
     # La marche en combat est commune (btlcom) : elle joue BTL_DASH pour un membre de l'equipe, clip que ces
     # ennemis n'ont pas ; ils glissaient sans bouger. Le mod envoie ici leurs appels a cette fonction.
     if new("AniBtlPace"):
-        x.clip("BTL_MOVE" if "BTL_MOVE" in e.clips else "BTL_MOVE1", 1, 0, 0.2); x.ins(0x33, 0x34); x.call("AniBtlWait"); x.ret()
+        fan("close_s"); x.clip("BTL_MOVE" if "BTL_MOVE" in e.clips else "BTL_MOVE1", 1, 0, 0.2); x.ins(0x33, 0x34); x.call("AniBtlWait"); x.ret()
+
+    # --- combat : tout ce que le script d'un ennemi a deja
+    if e.story: story_battle(x, e, new, camera, strike)
 
     # --- combat : victoire, niveau, objet, changement de membre
     if new("AniBtlWin"):
         x.ins(0x36, 0); camera(-26.0, 6.0, 3.9 * y, 0.98 * y); x.ins(0x36, 5, 2, 2.6 * y, 600); place()
-        x.call("DefaultFace"); x.call("ShowEquip"); x.voice(voices["AniBtlStart"][0])
+        x.call("DefaultFace"); x.call("ShowEquip"); x.voice(*start)
         x.clip(e.win[0][0], 0, 0, 0.2); x.wait(1200); camera(-8.0, 2.0, 1.9 * y, 1.33 * y)
         x.ins(0x3B, 0x39, ME); x.clip_end(); x.ins(0x43, 0x65, 250, 1.0, 0); x.ins(0x43, 0xFE, 0)
         camera(14.0, 0.0, 2.9 * y, 1.3 * y); x.clip(e.win[1][0], 1, 1, e.win[1][2]); x.wait(1000); x.ret()
@@ -240,9 +376,9 @@ def build(e, have, voices):
     if new("AniBtlItem"):
         x.ins(0x33, 2, 255, ME); x.ins(0x36, 0); x.ins(0x33, 0x47); x.ins(0x33, 0x48, ME); x.ins(0x33, 0x46, 0.25, 6.0, 15.0)
         x.call("AniBtlPace"); x.ins(0x33, 0x3C, ME, TARGET, 0.0, 0.5); x.wait(300)
-        x.clip("BTL_ITEM", 0, 0, 0.2); x.wait(533); x.ins(0x2A, 0, ME, "", "L_arm_point", 0); x.wait(666)
+        x.clip("BTL_ITEM", 0, 0, 0.2); x.wait(533); x.ins(0x2A, 0, ME, "", "L_hand_point" if e.model else "L_arm_point", 0); x.wait(666)
         x.effect(1015, ME, 3, "NODE_L_ARM", 255); x.sound(35712); x.wait(333); x.call("BtlDefaultFace"); x.clip_end()
-        x.ins(0x2A, 0, ME, "", "L_arm_point", 1); x.clip("BTL_WAIT", 1, 0, 0.2); x.wait(300)
+        x.ins(0x2A, 0, ME, "", "L_hand_point" if e.model else "L_arm_point", 1); x.clip("BTL_WAIT", 1, 0, 0.2); x.wait(300)
         x.ins(0x33, 7, 0, ""); x.ins(0x33, 8, 0); x.ins(0x32, 0x12, ME, 1015); x.ret()
     for n in ("AniBtlStepIn", "AniBtlStepOut"):
         if new(n): x.call(n, 0, where=BTLCOM); x.ret()
@@ -250,7 +386,7 @@ def build(e, have, voices):
         if new(n): x.call(n, where=BTLCOM); x.ret()
     if new("AniBtlBraveOrderAnime"):
         x.clip("BTL_ARTS", 0, 0, 0.2); x.wait(600); x.clip("BTL_ARTSa", 1, 0, 0.25); x.wait(1333); x.ret()
-    if new("AniBtlBraveOrderVoice"): x.voice(voices["AniBtlStart"][0]); x.ret()
+    if new("AniBtlBraveOrderVoice"): x.voice(*start); x.ret()
     if new("AniBtlChain"): x.ret()
     for i in range(3):
         if new("AniBtlEscapeVoice%d" % i): x.ret()
@@ -346,7 +482,7 @@ def build(e, have, voices):
         if new(n + "Release"): x.ins(0x2F, 7, ME, bit); x.call("SpringOn"); x.ret()
     for n in ("AniStartRainMode", "AniEndRainMode"):
         if new(n): x.ins(0x04, OWN, "AniWait"); x.ret()
-    if new("AniBtlLevelUpVoice"): x.voice(voices["AniBtlStart"][0]); x.ret()
+    if new("AniBtlLevelUpVoice"): x.voice(*start); x.ret()
 
     # --- reglages de deplacement : les memes valeurs pour tous les membres
     if new("FieldMonsterData"): x.b += bytes.fromhex("00000000640068010000803f0000004000000041000000410000803f01000000")

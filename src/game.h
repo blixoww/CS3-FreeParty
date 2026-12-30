@@ -103,8 +103,19 @@ uint16_t ReferenceLevel(const Party& storyParty);
 bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level);
 
 // The orbment shop does not know the enemies: opens the quartz slots of `id`, and the one of the
-// second master quartz if Rean's is open. Does nothing for a character without equipment.
+// second master quartz, with the one of the sheet in it, if Rean's is open. Does nothing for a
+// character without equipment.
 void OpenQuartzSlots(uint16_t id);
+
+// Gives the quartz of the sheet to an enemy who has none but the master quartz: the kits of the
+// first versions came without them. Once per enemy and per save: taking them all off never brings new ones.
+void FillEmptyOrbment(uint16_t id);
+
+// The brave order of `id`, for an enemy set up before the mod had one for them.
+void LearnBraveOrder(uint16_t id);
+
+// Puts the costumes of an enemy in the bag, unless they are there or worn.
+void GiveOutfits(uint16_t id);
 
 uint16_t Level(uint16_t id);
 

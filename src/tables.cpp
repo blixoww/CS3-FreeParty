@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -21,12 +22,13 @@ namespace {
 
 // Objects of G holding the .tbl files (docs/NOTES-RE.fr.md). In each, lists of fixed-size records.
 constexpr uint32_t kItemsEn = 0x20D960, kItemsFr = 0x20D968, kMagic = 0x20D970, kNames = 0x20D9B8, kCharData = 0x20D9D0,
-                   kStatus = 0x20D9D8, kOrbs = 0x20D9F8, kLinks = 0x20DA08, kSlotCosts = 0x20DA88;
-constexpr uint32_t kObjects[] = {kItemsEn, kItemsFr, kMagic, kNames, kCharData, kStatus, kOrbs, kLinks, kSlotCosts};
+                   kStatus = 0x20D9D8, kOrbs = 0x20D9F8, kLinks = 0x20DA08, kSlotCosts = 0x20DA88, kModels = 0x20D9F0, kVoices = 0x20D988;
+constexpr uint32_t kObjects[] = {kItemsEn, kItemsFr, kMagic, kNames, kCharData, kStatus, kOrbs, kLinks, kSlotCosts, kModels, kVoices};
 constexpr size_t kObjectCount = sizeof(kObjects) / sizeof(kObjects[0]);
 constexpr uint32_t kItemIndex = 0x58;  // record* by item id
 constexpr uint32_t kMaxItem = 0x1387;
-constexpr size_t kItemSize = 0xD0, kMagicSize = 0xB8;
+constexpr uint32_t kNoItem = 9999;
+constexpr size_t kItemSize = 0xD0, kMagicSize = 0xB8, kOrderSize = 0x58;
 
 struct List {  // the game frees `data` only if notOwned is 0
   uint32_t count;
@@ -104,6 +106,10 @@ class Growing {
       if (U16(at(i)) == id) return true;
     return false;
   }
+  void Forget(uint16_t id) {
+    for (size_t i = 0; i < n_; ++i)
+      if (U16(at(i)) == id) memmove(at(i), at(i + 1), (--n_ - i) * stride_), --i;
+  }
   uint8_t* Add(const uint8_t* source) {
     if (n_ >= room_) return nullptr;
     memcpy(at(n_), source, stride_);
@@ -153,17 +159,21 @@ bool Grow(const char* what, uint32_t object, uint32_t off, size_t stride, size_t
   return ok;
 }
 
+void FillEffects(uint8_t* r, const enemies::Effect (&effects)[4]) {
+  for (int i = 0; i < 5; ++i) {
+    const enemies::Effect fx = i < 4 ? effects[i] : enemies::Effect{};
+    const uint32_t v[4] = {fx.type, fx.v1, fx.v2, 0};
+    memcpy(r + 0x2C + 16 * i, v, 16);
+  }
+}
+
 void FillCraft(uint8_t* r, const Enemy& e, const Craft& c, int fr) {
   Put<uint16_t>(r, c.id);
   Put<uint16_t>(r + 2, e.id);
   Put<uint16_t>(r + 4, c.order);
   Put<uint64_t>(r + 0x10, Text(c.name[fr]));
   Put<uint64_t>(r + 0x18, Text(c.text[fr]));
-  for (int i = 0; i < 5; ++i) {
-    const enemies::Effect fx = i < 4 ? c.effects[i] : enemies::Effect{};
-    const uint32_t v[4] = {fx.type, fx.v1, fx.v2, 0};
-    memcpy(r + 0x2C + 16 * i, v, 16);
-  }
+  FillEffects(r, c.effects);
   r[0x7C] = c.shape;
   Put<float>(r + 0x80, c.range);
   r[0x84] = c.area;
@@ -179,7 +189,7 @@ bool AddCrafts(int fr) {
   size_t most = 0;
   for (size_t i = 0; i < enemies::kEnemyCount; ++i)
     if (enemies::kEnemies[i].craftCount > most) most = enemies::kEnemies[i].craftCount;
-  return Grow("crafts", kMagic, 0x38, kMagicSize, most, [&](Growing& g, const Enemy& e) {
+  return Grow("crafts", kMagic, 0x38, kMagicSize, most + 1, [&](Growing& g, const Enemy& e) {
     for (size_t i = 0; i < e.craftCount; ++i) {
       const Craft& c = e.crafts[i];
       if (g.Has(c.id)) continue;
@@ -189,6 +199,136 @@ bool AddCrafts(int fr) {
       uint8_t* r = base ? g.Add(base) : nullptr;
       if (!r) return false;
       FillCraft(r, e, c, fr);
+    }
+    const enemies::Order& o = *e.order;
+    if (g.Has(o.id)) return true;
+    const uint8_t* base = nullptr;
+    for (size_t k = 0; k < g.size() && !base; ++k)
+      if (U16(g.at(k)) == o.base) base = g.at(k);
+    uint8_t* r = base ? g.Add(base) : nullptr;
+    if (!r) return false;
+    Put<uint16_t>(r, o.id);
+    Put<uint16_t>(r + 2, e.id);
+    Put<uint16_t>(r + 4, static_cast<uint16_t>(0x20 + (&e - enemies::kEnemies)));  // place, after the game's 1 to 0x1F
+    Put<uint64_t>(r + 0x10, Text(o.name[fr]));
+    Put<uint64_t>(r + 0x18, Text(o.text[fr]));
+    FillEffects(r, o.effects);
+    Put<uint16_t>(r + 0xA0, o.cost);
+    Borrow(r, {0xA8});
+    return true;
+  });
+}
+
+// What a brave order does while it lasts: { id, 5 x { type, value, ... }, turns }.
+bool AddOrders() {
+  return Grow("brave orders", kMagic, 0x58, kOrderSize, 1, [](Growing& g, const Enemy& e) {
+    return g.Clone(e.order->base, e.order->id, [&](uint8_t* r) {
+      Put<uint32_t>(r + 8, e.order->value);
+      r[0x54] = e.order->turns;
+    });
+  });
+}
+
+// Costumes: items like the members' own ones, that the game's menu lists by character.
+bool AddOutfits(uint32_t object, int fr) {
+  constexpr uint16_t kBase = 841;  // a costume without condition
+  uint8_t* o = Object(object);
+  if (!Readable(o + kItemIndex, (kMaxItem + 1) * 8)) return false;
+  auto** index = reinterpret_cast<uint8_t**>(o + kItemIndex);
+  const uint8_t* base = index[kBase];
+  if (!Readable(base, kItemSize) || U16(base + 0x18) != kBase) {
+    Log("tables: outfits could not be added");
+    return false;
+  }
+  for (size_t i = 0; i < enemies::kEnemyCount; ++i) {
+    const Enemy& e = enemies::kEnemies[i];
+    for (size_t k = 0; k < e.outfitCount; ++k) {
+      const auto& f = e.outfits[k];
+      if (index[f.id]) continue;
+      uint8_t* r = Alloc(kItemSize);
+      if (!r) return false;
+      memcpy(r, base, kItemSize);
+      Put<uint16_t>(r + 0x18, f.id);
+      Put<uint16_t>(r + 0x1A, e.id);
+      Put<uint64_t>(r + 0x28, Text(f.name[fr]));
+      Put<uint64_t>(r + 0x30, Text(f.text[fr]));
+      index[f.id] = r;
+    }
+  }
+  return true;
+}
+
+std::string ModelOf(const Enemy& e) {
+  if (e.model) return e.model;
+  std::string model = std::string("C_") + e.script;  // C_CHR028
+  for (auto& ch : model) ch = static_cast<char>(toupper(ch));
+  return model;
+}
+
+// The voices of the Cold Steel IV pack, under the numbers they have there (free here):
+// { table, u16 id +8, name +0x10, text +0x18, u16, volume, ..., u16 +0x34: 0 = sound, else voice }.
+bool AddVoices() {
+  struct Range {
+    uint16_t character, first;
+    const char* name;
+  };
+  constexpr Range kRanges[] = {{42, 17100, "v35_s%04u"}, {43, 17400, "v18_s%04u"}};
+  constexpr uint32_t kVoiceSize = 0x38, kEach = 85;
+  uint8_t* o = Object(kVoices);
+  if (!Readable(o + 0x38, sizeof(List))) return false;
+  auto* list = reinterpret_cast<List*>(o + 0x38);
+  if (!list->count || list->count > 0xFFFF || !Readable(list->data, size_t{list->count} * kVoiceSize)) return false;
+  const uint8_t* base = nullptr;
+  for (uint32_t i = 0; i < list->count; ++i) {
+    const uint8_t* r = list->data + size_t{i} * kVoiceSize;
+    if (U16(r + 8) == kRanges[0].first) return true;
+    if (!base && *Str(r + 0x10) && *reinterpret_cast<const float*>(r + 0x24) == 1.0f && U16(r + 0x34)) base = r;
+  }
+  if (!base) return false;
+  uint8_t* data = nullptr;
+  uint32_t n = list->count;
+  for (const auto& range : kRanges) {
+    const auto* e = enemies::Find(range.character);
+    if (!e || !e->model) continue;
+    if (!data) {
+      data = Alloc(size_t{n + 2 * kEach} * kVoiceSize);
+      if (!data) return false;
+      memcpy(data, list->data, size_t{n} * kVoiceSize);
+    }
+    for (uint16_t k = 0; k < kEach; ++k) {
+      char name[16];
+      snprintf(name, sizeof(name), range.name, k);
+      uint8_t* r = data + size_t{n++} * kVoiceSize;
+      memcpy(r, base, kVoiceSize);
+      Put<uint16_t>(r + 8, static_cast<uint16_t>(range.first + k));
+      Put<uint64_t>(r + 0x10, Text(name));
+      Put<uint64_t>(r + 0x18, Text(""));
+    }
+  }
+  if (!data) return true;
+  list->data = data;
+  list->notOwned = 1;
+  list->count = n;
+  return true;
+}
+
+// The model each costume gives: { id, u32 slot (5 = clothes), u32 item, u32, u32 default, u32, model, bone }.
+bool AddModels() {
+  return Grow("models", kModels, 0x38, 0x28, 4, [](Growing& g, const Enemy& e) {
+    if ((!e.outfitCount && !e.model) || g.Has(e.id)) return true;
+    const uint8_t* base = nullptr;
+    for (size_t i = 0; i < g.size() && !base; ++i)
+      if (*reinterpret_cast<const uint32_t*>(g.at(i) + 4) == 5) base = g.at(i);
+    for (size_t k = 0; k <= e.outfitCount; ++k) {
+      uint8_t* r = base ? g.Add(base) : nullptr;
+      if (!r) return false;
+      const std::string model = ModelOf(e);
+      const bool usual = k == e.outfitCount;
+      Put<uint16_t>(r, e.id);
+      const uint32_t v[5] = {5, usual ? kNoItem : e.outfits[k].id, 0, usual ? 1u : 0u, 0};
+      memcpy(r + 4, v, sizeof(v));
+      Put<uint64_t>(r + 0x18, Text(usual ? model.c_str() : e.outfits[k].model));
+      Put<uint64_t>(r + 0x20, Text("null"));
     }
     return true;
   });
@@ -249,9 +389,7 @@ bool AddStatus() {
     uint8_t* r = stats ? g.Add(stats) : nullptr;
     if (!r) return false;
     Put<uint64_t>(r, Text(key.c_str()));
-    std::string model = std::string("C_") + e.script;  // C_CHR028
-    for (auto& ch : model) ch = static_cast<char>(toupper(ch));
-    Put<uint64_t>(r + 8, Text(model.c_str()));
+    Put<uint64_t>(r + 8, Text(ModelOf(e).c_str()));
     Put<uint64_t>(r + 0x10, Text(e.script));
     r[0x9C] = e.female;            // who may wear men's and women's clothes
     Put<uint64_t>(r + 0xA0, Text(e.name));
@@ -268,6 +406,7 @@ bool Fill() {
   const int fr = *reinterpret_cast<uint16_t*>(addr::kLanguage) != 0;
   const auto same = [](uint8_t*) {};
   bool ok = Grow("names", kNames, 0x38, 0x50, 1, [](Growing& g, const Enemy& e) {
+    g.Forget(e.id);  // 40 to 47 have names left from the developers' tests, that nothing uses
     return g.Clone(e.gameId, e.id, [&](uint8_t* r) {
       Put<uint64_t>(r + 8, Text(e.name));
       Borrow(r, {0x10, 0x18, 0x20, 0x28, 0x30});
@@ -290,7 +429,7 @@ bool Fill() {
     return g.Clone(e.stats, e.id, [](uint8_t* r) { memset(r + 2, 0, 24); });
   });
   ok &= Grow("orbment", kOrbs, 0x38, 18, 1, [](Growing& g, const Enemy& e) {
-    return g.Clone(e.donor, e.id, [](uint8_t* r) { memset(r + 2, 0, 16); });  // no element restriction
+    return g.Clone(e.donor, e.id, [](uint8_t* r) { memset(r + 4, 0, 14); });  // no element restriction
   });
   ok &= Grow("orbment lines", kOrbs, 0x48, 18, 4, [&](Growing& g, const Enemy& e) { return g.Clone(e.donor, e.id, same); });
   ok &= Grow("slot costs", kSlotCosts, 0x38, 20, 1, [&](Growing& g, const Enemy& e) { return g.Clone(e.donor, e.id, same); });
@@ -298,8 +437,13 @@ bool Fill() {
     return g.Clone(e.donor, e.id, [](uint8_t* r) { Borrow(r, {8, 0x10}); });
   });
   ok &= AddCrafts(fr);
+  ok &= AddOrders();
   ok &= AddWeapons(kItemsEn, 0);
   ok &= AddWeapons(kItemsFr, 1);
+  ok &= AddOutfits(kItemsEn, 0);
+  ok &= AddOutfits(kItemsFr, 1);
+  ok &= AddModels();
+  if (!AddVoices()) Log("tables: the voices of the Cold Steel IV pack could not be added");
   return ok;
 }
 

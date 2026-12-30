@@ -54,7 +54,8 @@ static void Characters() {
     CHECK(c.id < rules::kMaxCharId && ids.insert(c.id).second && FindChar(c.id) == &c);
     CHECK(FindCharByName(c.name) == &c);
     CHECK(weapons.insert(c.weapon).second);
-    CHECK(quartz.insert(c.masterQuartz).second);
+    // One each, but for two enemies who share the one of a member of the same school or style.
+    CHECK(quartz.insert(c.masterQuartz).second || (c.id == 33 && c.masterQuartz == 3202) || (c.id == 38 && c.masterQuartz == 3218));
     // t_magic: 50 ids per character from 2000, S-craft at +20, brave order at +30.
     if (c.group != kGroupEnemy) CHECK(c.order / 50 * 50 == c.order - 30 && (c.sCraft == 0 || c.sCraft == c.order - 10));
     uint16_t last = 1;
@@ -64,7 +65,7 @@ static void Characters() {
       last = q.position;
     }
   }
-  CHECK(ids.size() == 37);
+  CHECK(ids.size() == 39);
 }
 
 static void Ini() {
@@ -119,11 +120,13 @@ static void Hook() {
 }
 
 // Enemy sheets, and their animation scripts extended by the mod's own code. `game` is the game's
-// folder; `out`, if given, receives the results for tests/check_scripts.py.
-void Enemies(const char* game, const char* out) {
-  std::set<int> crafts;
-  for (size_t i = 0; i < enemies::kEnemyCount; ++i) {
-    const auto& e = enemies::kEnemies[i];
+// folder; `out`, if given, receives the results for tests/check_scripts.py. `pack`: the scripts of the
+// Cold Steel IV pack (tools/cs4_pack.py scripts <folder>), for the sheets that go with it.
+void Enemies(const enemies::Enemy* list, size_t count, const char* game, const char* out, const char* pack) {
+  std::set<int> crafts, second;
+  for (size_t i = 0; i < count; ++i) {
+    const auto& e = list[i];
+    CHECK((e.model != nullptr) == (pack != nullptr || list == enemies::kCs4Enemies));
     const CharInfo* c = FindChar(e.id);
     CHECK(c && c->group == kGroupEnemy && c->weapon == e.weapon.id);
     if (!c) continue;
@@ -133,10 +136,20 @@ void Enemies(const char* game, const char* out) {
       sCraft |= e.crafts[k].id == c->sCraft;
     }
     CHECK(sCraft);
+    // Second master quartz: a normal one (the EX ones and Aurelia's and Olivier's are theirs), not their first.
+    CHECK(c->subMaster >= 3200 && c->subMaster < 3228 && c->subMaster != c->masterQuartz &&
+          second.insert(c->subMaster).second);  // the game lends one to one person only
+    CHECK(e.order && c->order == e.order->id && crafts.insert(e.order->id).second && c->quartz[6].item);
+    for (size_t k = 0; k < e.outfitCount; ++k)
+      CHECK(crafts.insert(e.outfits[k].id).second && e.outfits[k].id > 1500 && e.outfits[k].id < 1600 && !strncmp(e.outfits[k].model, "C_CHR", 5));
+    bool lent = e.order->base == 2032;  // Rean's Divine Song, learned later in the story
+    for (const auto& m : kChars) lent |= m.group != kGroupEnemy && m.order == e.order->base;
+    CHECK(lent && e.order->cost >= 1 && e.order->cost <= 5 && e.order->turns >= 4 && e.order->turns <= 12);
     for (uint16_t from : {e.donor, e.stats, e.field}) CHECK(FindChar(from) && FindChar(from)->group != kGroupEnemy);
-    for (int fr = 0; game && fr < 2; ++fr) {
+    for (int fr = 0; (e.model ? pack : game) && fr < 2; ++fr) {
       char path[1024];
-      snprintf(path, sizeof(path), "%s/data/scripts/ani/%s/%s.dat", game, fr ? "dat_fr" : "dat_en", e.script);
+      if (e.model) snprintf(path, sizeof(path), "%s/%s.dat", pack, e.script);
+      else snprintf(path, sizeof(path), "%s/data/scripts/ani/%s/%s.dat", game, fr ? "dat_fr" : "dat_en", e.script);
       FILE* f = fopen(path, "rb");
       CHECK(f != nullptr);
       if (!f) continue;
@@ -148,7 +161,7 @@ void Enemies(const char* game, const char* out) {
       script[script.size() / 2] ^= 1;  // somebody else's version of the file is left alone
       CHECK(aniscript::Extend(script.data(), e).empty());
       if (!out) continue;
-      snprintf(path, sizeof(path), "%s/%s_%s.dat", out, e.script, fr ? "fr" : "en");
+      snprintf(path, sizeof(path), "%s/%s%s_%s.dat", out, e.script, e.model ? "cs4" : "", fr ? "fr" : "en");
       f = fopen(path, "wb");
       CHECK(f && fwrite(grown.data(), 1, grown.size(), f) == grown.size());
       if (f) fclose(f);
@@ -199,7 +212,19 @@ static void HitEffect(const char* game) {
 }
 
 int main(int argc, char** argv) {
-  Enemies(argc > 1 ? argv[1] : nullptr, argc > 2 ? argv[2] : nullptr);
+  const char *game = argc > 1 ? argv[1] : nullptr, *out = argc > 2 ? argv[2] : nullptr;
+  Enemies(enemies::kEnemies, enemies::kEnemyCount, game, out, nullptr);
+  Enemies(enemies::kCs4Enemies, enemies::kCs4EnemyCount, game, out, argc > 3 ? argv[3] : nullptr);
+  CHECK(aniscript::LoadPack(L"C:\\nowhere") == 0 && !enemies::Find(42)->model);
+  // With a fifth argument, the pack is installed in the game and must be accepted.
+  if (argc > 4) {
+    const std::string dir = argv[1];
+    CHECK(aniscript::LoadPack(std::wstring(dir.begin(), dir.end())) == 2 && enemies::Find(42)->model && enemies::Find(43)->model);
+    printf("pack accepted: %s, %s\n", enemies::Find(42)->model ? enemies::Find(42)->model : "no", enemies::Find(43)->model ? enemies::Find(43)->model : "no");
+    return g_failed != 0;
+  }
+  enemies::UseCs4(enemies::kCs4Enemies[0]);
+  CHECK(enemies::Find(42) && enemies::Find(42)->model && !enemies::Find(43)->model);
   Rules();
   Scenes();
   Aim();
