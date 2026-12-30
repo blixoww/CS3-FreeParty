@@ -15,8 +15,9 @@ party of your choice at any point of the story. Same idea as
   Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, with their weapon, crafts,
   brave order, fitting quartz and portraits. Six have one more outfit, ten with
   Cold Steel IV.
-- **Toval and Vita** (experimental), who never fight in the story. If you also own
-  Cold Steel IV, `tools/cs4_pack.py` (Python, Linux only for now) takes their models, fights and voices, and four enemy outfits, from your game. See [docs/PERSONNAGES.md](docs/PERSONNAGES.md) (in French).
+- **Toval, Vita, Randy and Osborne** (experimental), who never fight on foot in the story: their models, crafts,
+  S-crafts, effects and voices are those of Cold Steel IV. They need its files, which are **not in this repository nor
+  in the downloads**: they belong to Falcom. See [Cold Steel IV files](#cold-steel-iv-files).
 - **Presets**, and **priority** to the game (default) or to your formation when the story changes
   the party.
 - **Characters ready to fight**: one the story has not brought yet gets the party's level, and the
@@ -70,6 +71,19 @@ the mod and the portraits. On Linux, open it with `bash ./CS3FreeParty.sh --setu
 clear the launch option and delete the two extracted files.
 
 The mod recognises `ed8_3_PC.exe` (English/French), md5 `be89036e8ec0a1317f224c7b7e6770c2`.
+
+## Cold Steel IV files
+
+They are made once, on a computer that has both games (Linux only for now), and work afterwards on your own computers
+without Cold Steel IV:
+
+1. `python3 -I tools/cs4_pack.py` reads your Cold Steel IV and puts them in Cold Steel III, and in the `cs4` folder here.
+2. `./build.sh` makes `dist/CS3FreeParty-perso` (about 400 MB): installer, Cold Steel IV files and drawings.
+3. On the other computer, copy that whole folder and run its `CS3FreeParty-Setup.exe` (on Linux, put what is in the
+   folder next to `bin`, then follow the steps above).
+
+This copy is for you only: git ignores `cs4`, `images` and `dist`. Without these files the mod works, without these four
+characters nor four of the enemies' outfits. Details in [docs/PERSONNAGES.md](docs/PERSONNAGES.md) (in French).
 
 ## Build
 

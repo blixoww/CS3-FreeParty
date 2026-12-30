@@ -4,7 +4,7 @@ Les 12 ennemis qui ont de vraies animations de combat dans CS3 sont dans le mod 
 Leurs ordres de bravoure, leurs nouveaux quartz et leurs tenues n'ont été vérifiés que hors du jeu. Méthode de
 CS2 : une fiche par ennemi, données ajoutées en mémoire, aucun fichier du jeu modifié.
 
-Toval et Vita ne sont pas des ennemis : ils ont leur partie dans [PERSONNAGES.md](PERSONNAGES.md), section C.
+Toval, Vita, Randy et Osborne ont leur partie dans [PERSONNAGES.md](PERSONNAGES.md), section C.
 La méthode et les quartz décrits ici valent aussi pour eux.
 
 | Id | Personnage | Script | Crafts (noms français du mod) | S-craft |
@@ -17,10 +17,17 @@ La méthode et les quartz décrits ici valent aussi pour eux.
 | 33 | Duvalie | chr035 | Lame de feu, Lame de glace, Lame de foudre, Lame d'ombre, Lame d'illusion, Exaltation | Calibur prismatique |
 | 34 | McBurn | chr034 | Flammes du Jugement, Chiens de l'enfer, Surchauffe | Feux incandescents |
 | 35 | Arianrhod | chr033 | Sturmlanze, Marteau Anglia, Sabre profond, Aura de la Sainte | Grande Croix sacrée |
-| 36 | Ines | chr037 | Briseur de casques, Pourfendeur de métal, Bouclier de l'Ordre, Exaltation | aucun |
-| 37 | Ennea | chr039 | Flèche transperçante, Flèche angélique, Flèche de Méduse, Flèche accélération, Exaltation | aucun |
-| 38 | Wallace | chr020 | Écharde de Southern, Grondement sombre, Fil tranché | aucun |
-| 39 | Campanella | chr032 | Les Sept Sphères, Valse de cauchemar, It's show time! | aucun |
+| 36 | Ines | chr037 | Briseur de casques, Pourfendeur de métal, Bouclier de l'Ordre, Exaltation | Fracture du Titan (créé par le mod) |
+| 37 | Ennea | chr039 | Flèche transperçante, Flèche angélique, Flèche de Méduse, Flèche accélération, Exaltation | Flèche d'Artémis (créé par le mod) |
+| 38 | Wallace | chr020 | Écharde de Southern, Grondement sombre, Fil tranché | Maelström noir (créé par le mod) |
+| 39 | Campanella | chr032 | Les Sept Sphères, Valse de cauchemar, It's show time! | Bouquet final du Bouffon (créé par le mod) |
+
+Ines, Ennea, Wallace et Campanella n'ont de S-craft ni dans Cold Steel III ni dans Cold Steel IV : le mod leur en
+compose un avec leurs propres gestes, voix et effets, suivis d'un effet d'art du jeu sur les cibles (`Spell(moves=…)`
+dans `tools/enemy_anim.py`). Une sauvegarde où ils sont déjà là l'apprend au chargement.
+Décor : l'effet d'aura du jeu à la place du fond noir. Leur image 2D traverse l'écran comme celle des membres (effet
+`cicNNN_0`, son 35709), fabriquée par le mod (`MakeRushes` dans `src/portraits.cpp`) à partir du dessin en pied du 4 pour Ines
+et Ennea, et d'un dessin agrandi pour Wallace. Campanella et les autres ont celle du jeu.
 
 Les S-crafts coûtent 100 CP au minimum. Écartés : les attaques
 combinées de Duvalie, Ines et Ennea, qui demandent la présence des autres.
@@ -48,7 +55,8 @@ Le quartz maître et les quartz suivent le style du personnage et sa puissance d
 dans CS2-FreeParty, a un équipement volontairement démesuré : sept quartz parmi les plus rares du jeu.
 Arianrhod le suit de près. Tout est donné à la première venue dans l'équipe. Un personnage déjà venu, mais qui
 n'a aucun des sept quartz (versions d'avant), les reçoit une seule fois : la marque est dans la sauvegarde.
-Les lui enlever n'en fait donc pas revenir d'autres.
+Les lui enlever n'en fait donc pas revenir d'autres. Les quartz changés dans une version suivante (`kBetterQuartz`) remplacent
+les anciens une fois, seulement là où l'ancien est encore posé.
 
 Le quartz maître secondaire arrive quand l'histoire a ouvert cet emplacement à Rean. Règles du jeu : seul son
 premier pouvoir agit, et un même quartz maître n'est le secondaire que d'une personne. S'il est déjà pris, le mod en
@@ -56,24 +64,58 @@ choisit un autre parmi les 28 du jeu (`SecondQuartzOrder`) : d'abord les protect
 personnage, en commençant par ceux que le joueur possède. Un personnage ajouté par une version précédente et resté
 sans secondaire en reçoit un, une seule fois. Les CP sont pleins à l'arrivée, comme les PV et les EP.
 
-| Personnage | Quartz maître | Secondaire | Quartz | Ordre de bravoure | Tenue ajoutée |
-|---|---|---|---|---|---|
-| Siegfried | Obscurité | Thor | Attaque 3, Coup fatal 3, Action 3, Précision 3, Déplacement 3, Lueur nocturne, PV 3 | Destin d'azur (6 tours, 3 points) | Manteau de voyage * |
-| Victor | Obéron | Chevalier | Attaque 3, Coup fatal 3, Action 3, Précision 3, Défense 3, Rage, PV 3 | Avant-garde radieuse (8 tours, 4 points) | Tenue de voyage |
-| Rufus | Beowulf | Dunamis | Attaque 3, Mental 3, Action 3, Bouclier 3, Esquive 3, Force sainte SR, Briseur de voix II | Échec et mat (8 tours, 3 points) | Manteau blanc * |
-| Rutger | Minotaure | Regulus | Attaque 3, Destruction 3, Joyau de Rakan, Domination, PV 3, Entrave 3, Action 3 | Marche du Dieu de la guerre (8 tours, 4 points) | Tenue décontractée |
-| Shirley | Chevalier | Scorpio | Attaque 3, Coup fatal 3, Brûlure III, PV 3, Déplacement 3, Fortifiant, Action 2 | Festin sanglant (4 tours, 3 points) | Tenue habillée * |
-| Duvalie | Sirius | Tempête | Esquive 3, Action 3, Déplacement 3, Attaque 2, Précision 2, Rage, Coup fatal 2 | Formation véloce (4 tours, 3 points) | Tenue de ville * |
-| McBurn | Pandora | Beowulf | Joyau de Fenrir, Joyau d'Odin, Joyau de Vulcain, Joyau de Diabolos, Joyau d'Hadès, Cloche du bûcher, Joyau des cieux | Seigneur des Flammes (8 tours, 5 points) | Forme démoniaque |
-| Arianrhod | Gungnir | Minotaure | Joyau de Mars, Joyau d'Acala, Joyau septuple, Joyau de Zeus, Joyau de Skanda, Tourbillon solaire, Domination | Égide de la Sainte (10 tours, 5 points) | Heaume de la Dame de fer |
-| Ines | Aegis | Gardien | Défense 3, PV 3, Destruction 2, Attaque 2, Bouclier 2, L'Emblème R, Entrave 2 | Rempart d'acier (10 tours, 2 points) | - |
-| Ennea | Katze | Zéphyr | Précision 3, Mental 2, Attaque 2, Action 2, Lame pétrifi. II, Diminution PE 2, Chronotransmission R | Volée envoûtante (6 tours, 3 points) | - |
-| Wallace | Tempête | Skuld | Attaque 3, Coup fatal 2, Action 3, PV 3, Esquive 2, Destruction 2, Entrave 2 | Bourrasque noire (6 tours, 2 points) | Uniforme brûlé |
-| Campanella | Kaléido | Titania | Mental 3, PE 3, Invocation 3, Diminution PE 3, Esquive 3, Loup Albion R, Chronorupture SR | La Grande Illusion (4 tours, 3 points) | Uniforme de contrôleur |
+Le nom anglais est entre parenthèses quand il n'est pas le même. Les « Quartz de… » s'appellent « Joyau de… » dans les menus français du jeu.
+
+| Personnage | Quartz maître | Secondaire | Quartz |
+|---|---|---|---|
+| Siegfried | Obscurité (Gloom) | Thor | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Action 3, Précision 3 (Hit 3), Déplacement 3 (Move 3), Tourbillon ombre (Umbral Gyre), PV 3 (HP 3) |
+| Victor | Obéron | Chevalier | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Quartz de Skanda (Skanda Gem), Précision 3 (Hit 3), Quartz d'Acala (Acala Gem), Rage, Quartz de Sennin (Sennin Gem) |
+| Rufus | Beowulf | Dunamis | Attaque 3 (Attack 3), Quartz d'Odin (Odin Gem), Quartz de Skanda (Skanda Gem), Bouclier 3 (Shield 3), Esquive 3 (Evade 3), Force sainte SR (Saintly Force SR), Tourbillon lunaire (Lunar Gyre) |
+| Rutger | Minotaure (Minotauros) | Regulus | Quartz de Mars (Mars Gem), Destruction 3 (Break 3), Quartz de Rakan (Rakan Gem), Domination, PV 3 (HP 3), Entrave 3 (Impede 3), Quartz de Skanda (Skanda Gem) |
+| Shirley | Chevalier | Scorpio | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Suzaku, PV 3 (HP 3), Déplacement 3 (Move 3), Fortifiant (Invigorate), Action 3 |
+| Duvalie | Sirius | Tempête (Tempest) | Esquive 3 (Evade 3), Quartz de Skanda (Skanda Gem), Déplacement 3 (Move 3), Attaque 3 (Attack 3), Précision 3 (Hit 3), Rage, Coup fatal 3 (Strike 3) |
+| McBurn | Pandora | Beowulf | Quartz de Fenrir (Fenrir Gem), Quartz d'Odin (Odin Gem), Quartz de Vulcain (Vulcan Gem), Quartz de Diabolos (Diabolos Gem), Quartz d'Hadès (Hades Gem), Cloche du bûcher (Pyre Bell), Quartz des cieux (Deus Gem) |
+| Arianrhod | Gungnir | Minotaure (Minotauros) | Quartz de Mars (Mars Gem), Quartz d'Acala (Acala Gem), Quartz septuple (Sevenfold Gem), Quartz de Zeus (Zeus Gem), Quartz de Skanda (Skanda Gem), Tourbillon solaire (Solar Gyre), Domination |
+| Ines | Aegis | Gardien (Keeper) | Défense 3, PV 3 (HP 3), Quartz de Rakan (Rakan Gem), Attaque 3 (Attack 3), Bouclier 3 (Shield 3), Bouclier impénétrable (Impenetrable Shield), Entrave 3 (Impede 3) |
+| Ennea | Katze | Zéphyr | Précision 3 (Hit 3), Mental 3 (Mind 3), Attaque 3 (Attack 3), Action 3, Lame pétrifi. III (Petrify III), Diminution PE 3 (EP Cut 3), Chronotransmission SR (Chrono Drive SR) |
+| Wallace | Tempête (Tempest) | Skuld | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Action 3, PV 3 (HP 3), Esquive 3 (Evade 3), Destruction 3 (Break 3), Entrave 3 (Impede 3) |
+| Campanella | Kaléido | Titania | Mental 3 (Mind 3), Cloche astrale (Astral Bell), Quartz de Diabolos (Diabolos Gem), Diminution PE 3 (EP Cut 3), Esquive 3 (Evade 3), Loup Albion SR (Albion Wolf SR), Chronorupture SR (Chrono Break SR) |
+
+| Personnage | Arme | Protection | Bottes | Tenue ajoutée |
+|---|---|---|---|---|
+| Siegfried | Jumeaux d'azur (Azure Twins) | Protec. combat (Battle Guard) | Pic de combat (Battle Spike) | Manteau de voyage (Traveler's Coat) * |
+| Victor | Gàlazarus (Ganlazarus) | Manteau marin (Navy Cross) | Bottes artisanales (Craft Boots) | Tenue de voyage (Traveler's Outfit) |
+| Rufus | Ishnad (Isnard) | Manteau marin (Navy Cross) | Bottes artisanales (Craft Boots) | Manteau blanc (White Coat) * |
+| Rutger | Bardiche | Protec. combat (Battle Guard) | Pic de combat (Battle Spike) | Tenue décontractée (Casual Outfit) |
+| Shirley | Testa-Rossa (Testa Rossa) | Manteau Blitz (Blitz Coat) | Bottes d'accél. (Accel Boots) | Tenue habillée (Dress Uniform) * |
+| Duvalie | Lame véloce (Swift Blade) | Manteau violet (Viola Mantle) | Plume noble (Noble Feather) | Tenue de ville (Casual Outfit) * |
+| McBurn | Flammes démoniaques (Demon Flames) | Protec. combat (Battle Guard) | Pic de combat (Battle Spike) | Forme démoniaque (Demonic Form) |
+| Arianrhod | Lance de la Sainte (Lance of the Saint) | Manteau violet (Viola Mantle) | Plume noble (Noble Feather) | Heaume de la Dame de fer (Helm of the Steel Maiden) |
+| Ines | Hallebarde inflexible (Stalwart Halberd) | Manteau violet (Viola Mantle) | Plume noble (Noble Feather) | - |
+| Ennea | Arc enchanté (Bow of Magic) | Manteau violet (Viola Mantle) | Plume noble (Noble Feather) | - |
+| Wallace | Tourbillon noir (Black Whirlwind) | Manteau marin (Navy Cross) | Bottes artisanales (Craft Boots) | Uniforme brûlé (Burnt Uniform) |
+| Campanella | Clochette du Bouffon (Fool's Bell) | Toge ancienne (Elder Robe) | Lune Strega (Nomad Boots) | Uniforme de contrôleur (Conductor's Uniform) |
+
+Protection et bottes : celles de la première venue. À partir du niveau 53, ce sont Blouson doré (Gold Jacket) et Cuir doré (Gold Leather), ou pour les femmes Toge argentée (Silver Robe) et Talons en argent (Silver Heel).
+
+| Personnage | Ordre de bravoure |
+|---|---|
+| Siegfried | Destin d'azur (6 tours, 3 points) |
+| Victor | Avant-garde radieuse (8 tours, 4 points) |
+| Rufus | Échec et mat (8 tours, 3 points) |
+| Rutger | Marche du Dieu de la guerre (8 tours, 4 points) |
+| Shirley | Festin sanglant (4 tours, 3 points) |
+| Duvalie | Formation véloce (4 tours, 3 points) |
+| McBurn | Seigneur des Flammes (8 tours, 5 points) |
+| Arianrhod | Égide de la Sainte (10 tours, 5 points) |
+| Ines | Rempart d'acier (10 tours, 2 points) |
+| Ennea | Volée envoûtante (6 tours, 3 points) |
+| Wallace | Bourrasque noire (6 tours, 2 points) |
+| Campanella | La Grande Illusion (4 tours, 3 points) |
 
 Les ordres et les tenues arrivent tout seuls ; les tenues se mettent dans le menu Costumes du jeu. Ce sont des
-modèles que l'histoire utilise. `*` : tenue de Cold Steel IV, donnée seulement si `tools/cs4_pack.py` a été lancé ;
-sans le pack, une sauvegarde où elle est portée montre la tenue normale. Ines et Ennea n'en ont pas.
+modèles que l'histoire utilise. `*` : tenue de Cold Steel IV, donnée seulement si les fichiers du 4 sont installés ;
+sans eux, une sauvegarde où elle est portée montre la tenue normale. Ines et Ennea n'en ont pas.
 Écartés : les modèles de scène (serviette, maillot de bain, Arianrhod transpercée, l'uniforme vide de Campanella, la deuxième de Victor, identique à la normale).
 Duvalie et Wallace partagent le quartz maître de Kurt et de Gaius, donc aussi son niveau.
 
@@ -139,14 +181,14 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
   Altina, absents de la carte. `BeforeMap` les ajoute maintenant avant chaque chargement.
 - **Portraits** : CS3 n'a aucun dessin d'Ennea, Ines et Wallace, seulement une vignette de 256 pixels faite
   avec le modèle 3D (vérifié : cartes, carnet, illustrations d'événement). Les autres n'y sont qu'en buste.
-  Cold Steel IV en a de meilleures pour quatre ennemis : `tools/cs4_pack.py` les reprend.
+  Cold Steel IV en a de meilleures : `tools/cs4_pack.py` les reprend (voir « Images »).
 
 ## À vérifier en jeu
 
 - Ordres de bravoure : menu, effet affiché, nombre de tours.
 - Tenues : menu Costumes, retour à la tenue normale, sauvegarde ; les quatre de Cold Steel IV en combat (armes, tissus).
 - Réserve des sous-menus et des boutiques : visages, modèle, équipement, orbement ; écran de l'équipe sans eux.
-- Portraits de Cold Steel IV pour Siegfried, Duvalie, Ines et Ennea, si `tools/cs4_pack.py` a été lancé.
+- Images refaites le 30/12/2026 : menus (statut, orbement), combat, S-crafts ; petite icône de combat d'Osborne et des tenues.
 - Orbement des personnages ajoutés : lignes visibles, sept quartz, deux quartz maîtres.
 
 0. Lancer le jeu sur une sauvegarde faite avec des ennemis dans l'équipe.
@@ -159,6 +201,26 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
 6. Le même personnage en ennemi de l'histoire pendant qu'il est dans l'équipe.
 7. L'équilibrage.
 
+## Images (30/12/2026)
+
+Même aspect que les membres partout : même place et même taille de tête, même netteté, pas d'ombre portée, nom en cursive.
+
+| Personnage | Image en pied (menus) | Visages et bustes | S-craft |
+|---|---|---|---|
+| Siegfried, Duvalie | Cold Steel IV | Cold Steel IV | Cold Steel III |
+| Victor | Cold Steel IV | Cold Steel IV | Cold Steel III |
+| Ines, Ennea | Cold Steel IV | Cold Steel IV | dessin en pied du 4 |
+| Toval, Vita, Randy | Cold Steel IV | Cold Steel IV | Cold Steel IV |
+| Osborne | site du 3, agrandie | Cold Steel IV | Cold Steel IV |
+| Arianrhod, Campanella | site du 4, agrandie | Cold Steel IV | Cold Steel III |
+| Rufus, Rutger, Shirley, McBurn | site du 4, agrandie | Cold Steel III | Cold Steel III |
+| Wallace | Trails into Reverie, agrandie | la même | la même |
+
+- « Agrandie » : aucun des deux jeux n'a ce dessin. Ceux des sites ont une tête de 100 pixels, le jeu en demande 285 : ils
+  étaient trois fois plus flous que ceux des membres. Ils sont agrandis quatre fois par Real-ESRGAN (`x4plus-anime`), puis cadrés
+  par `tools/make_images.py`, qui écrit aussi les noms (`Nom-<Nom>.png`, police libre Parisienne).
+- Petite icône de combat (`I_BTLSC`) : demandée pour chaque modèle, tenues comprises. Neuf manquaient, `tests/check_cs4.py` les contrôle.
+
 ## Images en pied et arrêt de course (29/12/2026)
 
 - **Arrêt de course** : un membre joue un clip de freinage (`STOP_RUN` après la course, `STOP_DASH` après
@@ -166,13 +228,12 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
   celui du membre qui leur prête déjà ses gestes, joué par `AniWait` selon le registre 6.
 - **Images en pied** : le jeu ne contient que des bustes des ennemis, et rien d'autre qu'une vignette pour
   Ines, Ennea et Wallace. Le mod prend donc, s'il existe, `bin/x64/CS3FreeParty-images/<Nom>.png` (carré,
-  fond transparent, cadré par `tools/make_images.py`) pour le portrait du menu, et pour toutes les images
-  d'Ines, Ennea et Wallace. Sans ce fichier, il fait comme avant. Une image remplacée est reprise au
-  lancement suivant. La désinstallation ne touche pas à ce dossier.
+  fond transparent, cadré par `tools/make_images.py`) pour les images en pied, et pour toutes les images
+  de Wallace. Sans ce fichier, il fait comme avant. Une image remplacée est reprise au
+  lancement suivant. La copie personnelle du mod y met les siennes sans remplacer celles qui y sont ; la désinstallation
+  n'enlève que celles-là, si elles n'ont pas changé.
 - **Origine** : dessins de Falcom publiés sur les sites officiels japonais. Cold Steel IV
-  (`falcom.co.jp/sen4`) : Rufus, Rutger, Shirley, McBurn, Arianrhod, Campanella, et Duvalie en tenue
-  civile. Cold Steel III (`falcom.co.jp/sen3`) : Siegfried, Victor, Ines, Ennea, dont la citation imprimée
-  a été effacée (retouche visible à la hanche de Victor). Wallace n'y est pas : son dessin
+  (`falcom.co.jp/sen4`) : Rufus, Rutger, Shirley, McBurn, Arianrhod, Campanella. Cold Steel III (`falcom.co.jp/sen3`) : Osborne. Wallace n'y est pas : son dessin
   vient de Trails into Reverie, par une copie déjà détourée (Pinterest, falcom.wiki) de 356 x 748 pixels,
   liseré blanc retiré, agrandie quatre fois avec Real-ESRGAN (`x4plus-anime`).
 - Ces dessins appartiennent à Falcom : le dossier `images/` n'est pas versionné ni mis dans l'installateur.

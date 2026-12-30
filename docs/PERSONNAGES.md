@@ -4,7 +4,8 @@
 |---|---|---|
 | Équipe du jeu (section A) | 25 | essayés en jeu |
 | Ennemis (section B) | 12 | essayés en jeu |
-| Toval et Vita, qui ne sont pas des ennemis (section C) | 2 | vérifiés hors du jeu, à essayer |
+| Toval et Vita, qui ne sont pas des ennemis (section C) | 2 | essayés en jeu |
+| Randy et Osborne (section C) | 2 | vérifiés hors du jeu, à essayer |
 
 Les sections D à G disent ce qui reste possible.
 
@@ -54,10 +55,10 @@ l'équipe, ces personnages portent les numéros 28 à 39.
 | 109 | Duvalie | chr035 | Flame / Ice / Lightning / Shadow / Illusory Brand, Radiant Star Formation | Prism Calibur | non | non |
 | 107 | McBurn (2 formes) | chr034 | Flames of Judgment, Hellhounds, Overheat | Incandescent Hellfire | non | non |
 | 108 | Arianrhod (avec ou sans casque) | chr033 | Sturm Lanzer, Anglican Hammer, Ultimate Saber, Saint's Aura | Holy Grand Cross | non | non |
-| 110 | Ines | chr037 | Helm Splitter, Heavy Divider, Shield of the Order | aucun | partielles | non |
-| 111 | Ennea | chr039 | Piercing, Angel, Medusa et Accel Arrow | aucun | partielles | non |
-| 100 | Wallace Bardias | chr020 | Flurry of Thorns, Dark Howl, Piercing Yell | aucun | non | non |
-| 106 | Campanella | chr032 | Seven Spheres, Nightmare Shuffle, Exchange, It's Showtime! | aucun | non | non |
+| 110 | Ines | chr037 | Helm Splitter, Heavy Divider, Shield of the Order | aucun (ajouté par le mod) | partielles | non |
+| 111 | Ennea | chr039 | Piercing, Angel, Medusa et Accel Arrow | aucun (ajouté par le mod) | partielles | non |
+| 100 | Wallace Bardias | chr020 | Flurry of Thorns, Dark Howl, Piercing Yell | aucun (ajouté par le mod) | non | non |
+| 106 | Campanella | chr032 | Seven Spheres, Nightmare Shuffle, Exchange, It's Showtime! | aucun (ajouté par le mod) | non | non |
 
 Duvalie, Ines et Ennea ont aussi des attaques combinées (Dual Attack, Delta Stream) qui supposent
 les autres présentes : elles sont écartées.
@@ -65,69 +66,75 @@ les autres présentes : elles sont écartées.
 Claire, Lechter, Sharon, Millium, Aurelia et Rean existent aussi en version ennemie, mais ils sont
 déjà dans le groupe A.
 
-## C. Toval et Vita (2)
+## C. Toval, Vita, Randy et Osborne (4)
 
-**Jouables avec le mod** (expérimental). Ce ne sont pas des ennemis : l'histoire de CS3 ne les fait ni affronter, ni
-combattre dans l'équipe. Dans la fenêtre F8, ils sont dans le groupe « Ennemis et alliés de l'histoire ».
+**Jouables avec le mod** (expérimental), si les fichiers de Cold Steel IV sont là. L'histoire de CS3 ne les fait jamais combattre
+à pied : tout leur combat vient du 4. Dans la fenêtre F8, ils sont dans « Ennemis et alliés de l'histoire ».
 
-| Id | Personnage | Version | Crafts (noms français du mod) | S-craft | Ordre de bravoure |
-|---|---|---|---|---|---|
-| 42 | Toval | avec Cold Steel IV | Double impact, Coup étourdissant, Rupture sphérique, Secours du bracelier | Tempête rebelle | Arts en spirale (4 tours, 5 points) |
-| 42 | Toval | sans | Coup de matraque, Cercle de foudre, Arts zéro, Secours du bracelier | Volt zéro | Impulsion zéro (5 tours, 3 points) |
-| 43 | Vita | avec Cold Steel IV | Danse des lames, Prison de glace, Invocation de Grianos, Voile d'azur | Aria des Abysses | Plumes d'azur (8 tours, 5 points) |
-| 43 | Vita | sans | Danse des lames, Prison de glace, Mizutori Kagura | Aria des Abysses | Art occulte : Paon bleu (8 tours, 4 points) |
+| Id | Personnage | Crafts (noms français du mod) | S-craft | Ordre de bravoure |
+|---|---|---|---|---|
+| 40 | Osborne | Brasier d'obsidienne, Lame d'Atropos, Massacre maléfique, Souveraineté du conquérant, Hurlement démoniaque | Rugissement du lion noir | Fer et sang (8 tours, 5 points) |
+| 41 | Randy | Tempête mortelle, Bourrasque écarlate, Cri de guerre | Berserker | Fier guerrier (6 tours, 3 points) |
+| 42 | Toval | Double impact, Coup étourdissant, Rupture sphérique, Secours du bracelier | Tempête rebelle | Arts en spirale (4 tours, 5 points) |
+| 43 | Vita | Danse des lames, Prison de glace, Invocation de Grianos, Voile d'azur | Aria des Abysses | Plumes d'azur (8 tours, 5 points) |
+
+Le nom anglais est entre parenthèses quand il n'est pas le même. Les « Quartz de… » s'appellent « Joyau de… » dans les menus français du jeu.
 
 | Personnage | Quartz maître | Secondaire | Quartz |
 |---|---|---|---|
-| Toval | Emblème | Virgo | Mental 3, PE 3, Invocation 3, Diminution PE 3, Mental 2, Diminution PE 2, Miroir croissant R |
-| Vita | Magius | Pandora | Mental 3, PE 3, Invocation 3, Diminution PE 3, Esquive 3, Loup Albion R, Miroir croissant R |
+| Toval | Emblème (Emblem) | Virgo | Mental 3 (Mind 3), PE 3 (EP 3), Invocation 3 (Cast 3), Diminution PE 3 (EP Cut 3), Cloche tempête (Storm Bell), Ixion Volt SR, Miroir croissant R (Crescent Mirror R) |
+| Vita | Magius | Pandora | Mental 3 (Mind 3), Quartz de Hyôshô (Hyoushou Gem), Quartz de Diabolos (Diabolos Gem), Quartz des cieux (Deus Gem), Esquive 3 (Evade 3), Cloche astrale (Astral Bell), Miroir lune SR (Crescent Mirror SR) |
+| Randy | Regulus | Brigid | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Quartz de Skanda (Skanda Gem), PV 3 (HP 3), Brûlure III (Burn III), Quartz de Rakan (Rakan Gem), Domination |
+| Osborne | Sophia (se relève d'un K.O.) | Gungnir | Quartz de Mars (Mars Gem), Quartz d'Odin (Odin Gem), Quartz septuple (Sevenfold Gem), Quartz de Zeus (Zeus Gem), Quartz de Skanda (Skanda Gem), Tourbillon solaire (Solar Gyre), Domination |
 
-### Avec Cold Steel IV
+| Personnage | Arme | Protection | Bottes | Tenue ajoutée |
+|---|---|---|---|---|
+| Toval | Matraque orbale (Stun Rod) | Protec. combat (Battle Guard) | Pic de combat (Battle Spike) | - |
+| Vita | Éventail d'azur (Azure Fan) | Manteau violet (Viola Mantle) | Plume noble (Noble Feather) | - |
+| Randy | Dévastatrice (Devastator) | Protec. combat (Battle Guard) | Pic de combat (Battle Spike) | Tenue d'entraînement (Training Outfit) |
+| Osborne | Épée du Chancelier (Sword of the Chancellor) | Manteau marin (Navy Cross) | Bottes artisanales (Craft Boots) | Manteau blanc (White Mantle) * |
 
-Celui qui possède aussi Cold Steel IV lance `python3 -I tools/cs4_pack.py` une fois. L'outil lit les deux jeux
-et ajoute à CS3 377 fichiers (162 Mo), sans en remplacer un seul du jeu :
+Protection et bottes : celles de la première venue. À partir du niveau 53, ce sont Blouson doré (Gold Jacket) et Cuir doré (Gold Leather), ou pour les femmes Toge argentée (Silver Robe) et Talons en argent (Silver Heel).
 
-- les modèles, armes et animations de combat de Toval et de Vita, et Grianos pour le craft de Vita ;
-- leurs crafts, S-crafts et effets, avec les coûts, zones et puissances du 4 (seule Danse des lames passe de 120 à 130, sans son bonus de critique),
-  et leurs ordres de bravoure ;
-- leurs voix de combat, en anglais et en japonais (254 fichiers) ;
-- les portraits du 4 pour Toval, Vita, Siegfried, Duvalie, Ines et Ennea.
+- **Crafts et S-crafts** : ceux du 4 (gestes, effets, voix, zones). Quelques puissances, états et coûts sont ajustés : Osborne y
+  est un boss, Cri de guerre ne coûte plus de PV, Danse des lames passe de 120 à 130 sans son bonus de critique.
+- **Inventés pour le mod** : Secours du bracelier, Voile d'azur et l'ordre d'Osborne.
+- **Caméra des S-crafts** : filmés dans le 4 par des trajectoires (`…_GS`, instruction `CE`) que le 3 ignore.
+  `tools/cs4_camera.py` les relit et les refait avec la caméra du 3, plan par plan.
+- **Images** : dessins du 4. Il n'a qu'un buste d'Osborne ; la grande image de son menu est le dessin du site officiel du 3,
+  s'il est dans `bin/x64/CS3FreeParty-images` (la copie personnelle l'y met).
+- **Gestes prêtés** par des membres de CS3 : la plupart des gestes de terrain (course, saut, coffres, moto, cheval), victoire et
+  fuite d'Osborne (Lechter, Aurelia, Jusis).
+- **Voix** : le 3 a déjà d'autres fichiers nommés `v28_s0…` et `v46_s0001`. Ceux du 4 sont donc ajoutés sous `_s5…`.
 
-Au lancement, le mod vérifie que tous les fichiers de `bin/x64/CS3FreeParty-cs4/liste.txt` sont là et que les
-scripts sont ceux attendus ; sinon il garde la version sans Cold Steel IV. Le journal le dit.
-`tools/cs4_pack.py retire` enlève tout, la désinstallation aussi. Une mise à jour du mod qui change ces fiches
-demande de relancer l'outil. **Ces fichiers viennent de Cold Steel IV : ne jamais les versionner ni les distribuer.**
+### Les fichiers de Cold Steel IV
 
-Encore empruntés à des membres de CS3 : la plupart des gestes de terrain (course, saut, moto, cheval). Inventés
-pour le mod : Secours du bracelier et Voile d'azur. Modèles convertis par `tools/phyre.py`, scripts par
-`tools/cs4_script.py` ; `tests/check_cs4.py` relit le tout.
+`python3 -I tools/cs4_pack.py` lit les deux jeux et ajoute à CS3 785 fichiers (375 Mo), sans en remplacer un seul du jeu :
+modèles, armes, animations, effets, 516 voix (anglais et japonais), portraits (aussi ceux de Siegfried, Victor, Duvalie, Ines et Ennea, et les bustes d'Arianrhod et Campanella)
+et cinq tenues. Il en garde une copie dans le dossier `cs4` du projet, et `build.sh` en fait `dist/CS3FreeParty-perso` :
+**l'installateur de ce dossier les pose sur n'importe quel PC, sans Cold Steel IV.**
 
-### Sans Cold Steel IV
+- L'installateur vérifie que la copie est entière et la place libre, n'écrase aucun fichier qui n'est pas du mod, et la
+  désinstallation les retire tous. `tools/cs4_pack.py retire` aussi.
+- Au lancement, le mod vérifie que tous les fichiers de `bin/x64/CS3FreeParty-cs4/liste.txt` sont là et que les scripts sont
+  ceux attendus. Sinon ces quatre personnages n'apparaissent pas, et le journal dit pourquoi. **Avant d'enlever ces fichiers,
+  les retirer de l'équipe et sauvegarder.**
+- Une version du mod qui change ces fiches demande de relancer l'outil, donc d'avoir Cold Steel IV ce jour-là.
+- **Ces fichiers viennent de Cold Steel IV : ne jamais les versionner ni les distribuer.**
 
-L'histoire ne les fait jamais combattre : leurs scripts n'ont que la garde, l'incantation et les arts (plus la
-marche et la course en garde pour Toval).
-
-- **Fonctions de combat** : écrites par `story_battle` dans `tools/enemy_anim.py` (attaque, coups reçus, K.O.,
-  crafts). Les gestes manquants viennent de Lechter pour Toval et d'Emma pour Vita.
-- **Crafts** : leur propre incantation, puis des effets que le jeu a déjà (arts, crafts de Sara). Ceux de Vita
-  portent les noms de Cold Steel IV, sauf en français. Ceux de Toval sont inventés pour le mod.
-- **Aucune voix en combat** : le jeu n'en a pas pour eux.
-- **Portraits** : CS3 n'a qu'une photo de Toval et une silhouette pour Vita. Comme pour les ennemis, une image
-  dans `bin/x64/CS3FreeParty-images` les remplace : dessins officiels du site de Cold Steel II (Toval, détouré
-  par `tools/cut_toval.py`) et de Cold Steel IV (Vita), cadrés par `tools/make_images.py`.
-- **Identifiants** 42 et 43 : deux noms de test des développeurs, remplacés en mémoire.
+Modèles convertis par `tools/phyre.py`, scripts par `tools/cs4_script.py` ; `tests/check_cs4.py` relit le tout.
 
 ### À vérifier en jeu
 
-- Pack de Cold Steel IV : modèles de Toval et Vita (textures, éventail et matraque en main, cheveux et tissus),
-  chaque craft et ses effets, Grianos, voix, portraits du menu et du combat, scènes de l'histoire avec eux.
-- Toval et Vita : entrée en combat, attaque, chaque craft, S-craft (caméra, décor noir), K.O., victoire.
+- S-craft d'Osborne : il bloquait le jeu, un objet du 4 (`E_EFAO007`) n'avait pas été copié. Corrigé, à revoir en jeu.
+- Randy et Osborne : arme en main, attaque, chaque craft, S-craft (plans de caméra, inclinaison), voix, portraits, tenues,
+  victoire.
+- L'installateur de la copie personnelle sous un vrai Windows (essayé sous Wine).
 
 ## D. Cas particuliers
 
 | Id | Personnage | Ce qui existe | Verdict |
 |---|---|---|---|
-| 121 | Randy | fiche de membre, cut-ins ; garde, marche, course et 2 attaques dans ses clips de cinématique | le plus simple, voir G |
 | 25 | Towa | données de personnage, orbement, ordre de bravoure (High Heavens) | soutien seulement, aucune animation de combat |
 | 26 | Patrick | données de personnage, orbement, ordre de bravoure (Southern Cross) | soutien seulement, aucune animation de combat |
 | 60 | Celine | fiche de membre (`chr60p`) ; aucune animation de combat | non en l'état |
@@ -138,15 +145,14 @@ marche et la course en garde pour Toval).
 
 ## E. Sans animations de combat propres, à faire avec celles d'un autre
 
-Xeno, Leonidas, Randy, Thomas, Roselia, Osborne, Alberich, George, Cedric, Elise,
+Xeno, Leonidas, Thomas, Roselia, Alberich, George, Cedric, Elise,
 Alfin, Michael, Neithardt, Craig, Schmidt, Irina, Gwyn, Marquis Ballad, Marquis Hyarms, Regnitz,
 Eugent, Priscilla.
 
 Leur modèle existe, sans animations de combat complètes. Les fichiers de CS3 suffisent quand même :
 tous les hommes partagent un jeu d'animations commun, toutes les femmes un autre, et le modèle et
 le script d'animation sont deux réglages séparés. On peut donc leur donner le script d'un
-personnage au style proche. L'arme tenue sera à régler au cas par cas. C'est ce qui a été fait pour
-Toval et Vita sans Cold Steel IV.
+personnage au style proche. L'arme tenue sera à régler au cas par cas.
 
 Hors périmètre : monstres, chevaliers divins et Panzer Soldats (système de combat séparé).
 
@@ -159,8 +165,9 @@ les 12 ennemis du groupe B. Le groupe E devra se partager ce qui reste, donc tou
 
 40 à 47 portent des noms de test (« Test: Ennea », « Test: Olivier »...). `status_p` n'y a de fiche que pour 44 à
 47, `CharData` que pour 40, 41, 46 et 47 : 42 et 43 n'ont ni l'une ni l'autre. Aucun usage
-trouvé dans les scripts de l'histoire : **42 est pris par Toval, 43 par Vita**. Reste à vérifier 40, 41 et
-44 à 47.
+trouvé dans les scripts de l'histoire : **40 est pris par Osborne, 41 par Randy,
+42 par Toval, 43 par Vita**. 47 sert
+de carnet de marques au mod ; 44 à 46 restent à vérifier.
 
 ## G. Prochains candidats (relevé des paquets `C_CHR…_EV`)
 
@@ -169,11 +176,9 @@ esquive, victoire, crafts) serait emprunté, ou repris de Cold Steel IV s'il l'a
 
 | Personnage | Script | Clips de combat à lui | Arme |
 |---|---|---|---|
-| Randy | chr042 | garde, marche, course, 2 attaques | EQU088 |
 | Patrick (id 26) | chr050 | garde, marche, course, 1 attaque | EQU097 |
 | Roselia | chr067 | garde, incantation, arts | EQU095_C00 |
 | Towa (id 25) | chr041 | garde, marche, course | EQU098 |
 | Michael | chr040 | garde, marche, course | EQU078 |
 | Thomas (id 27) | chr058 | incantation, arts | aucune |
 | Xeno, Leonidas, Elise | chr074, 076, 043 | garde | EQU085, 086, 489 |
-| Osborne | chr078 | aucun | aucune |

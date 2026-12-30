@@ -95,7 +95,11 @@ trouver. Quatre secondes plus tard, le mod note où est le fil principal (« sti
 Fiche `status_p` en mémoire (G+0x20D9D8, 0x108 octets) : valeur puis gain par niveau (float), PV +0x38 et +0x3C, FOR +0x48,
 DEF +0x50, ATM +0x58, DFM +0x60 (0x1403104B0). Total = valeur + gain x niveau + équipement + orbement (0x14030FF60).
 Quartz maître : G+0x35BB50 + (id - 3200) x 0x20, niveau u8, EXP u32 +4 ; lu par 0x14033FA30, fixé par 0x140341A30.
-Marques du mod dans la sauvegarde : emplacements du personnage 47 (inutilisé), case 8 = quartz donnés, case 7 = second
+Échange dans l'écran de l'équipe : 0x140240DB0 (écran `[F+0x5A720]`, état +0x58, liste +0x1C90, groupes si +0x12B8 >= 0). Groupe d'un
+personnage : 0x140313110, -1 = aucun. Deux personnes sans groupe passaient pour le même groupe et le jeu lisait le numéro -1 :
+**plantage du 30/12 à 0x140241368**. Ensuite 0x14032AE50 recopie l'équipe dans le groupe du premier : `SwapHook` rend au groupe
+ses membres.
+Marques du mod dans la sauvegarde : emplacements du personnage 47 (inutilisé), case 8 = quartz donnés, case 6 = quartz améliorés, case 7 = second
 quartz maître et CP donnés, un bit par ennemi à partir de 28.
 Sauvegarde : statistiques en 0x49C, équipement en 0x349C, niveaux des quartz maîtres en 0x66E88.
 
@@ -207,19 +211,35 @@ si `F+0x5ADEC` = 0).
 
 `t_voice` : G+0x20D988, liste +0x38, 0x38 octets {id u16 +8, fichier +0x10, texte +0x18, u16 +0x20, volume +0x24,
 genre u16 +0x34 : 0 = bruitage, sinon voix}. Lecture par id : 0x140317770 ; chemin : 0x140280C60 (`voice_us` ou
-`voice`). Libres : 17100+n (Toval, `v35_s%04d`) et 17400+n (Vita, `v18_s%04d`), les numéros de Cold Steel IV.
+`voice`). Libres : 17100+n (Toval, `v35_s%04d`) et 17400+n (Vita, `v18_s%04d`), les numéros de Cold Steel IV. De même
+15900+n et 16050+n (Randy), 19800 à 19852 et 19401 (Osborne). Attention, un numéro libre ne dit rien du nom : le 3 a déjà 27 fichiers `v28_s00nn`,
+différents de ceux du 4.
+
+### Caméra et déplacements d'un script
+
+Position = cible + distance x (sin lacet cos site, sin site, cos lacet cos site) : lacet 0 = caméra vers +Z. Angle de vue vertical,
+en degrés. Premier octet = variation : 0 linéaire, 1 départ doux, 2 arrivée douce, 3 cosinus, 5 fixe ; durée 0 = plan coupé.
+
+- `36 02 [type, x, y, z, ms]` cible, `36 04 [type, site, lacet, roulis, ms, 1]` angles, `36 05 [type, distance, ms]`, `36 0B [type, angle de vue, ms]`.
+- `36 14` et `36 13` : cible et angles par rapport à un personnage.
+- `37 [qui, x, y, z, angle]` pose un personnage ; `33 39 [qui, 0xFFFF, x, y, z, vitesse m/s, 0, 0]` le fait glisser sans attendre.
+- `1E [qui, fil, 11, fonction]` lance une fonction en parallèle, `1F` l'arrête, `4D` attend sa fin.
+
+Cold Steel IV, `CE` (trajectoires `..._GS`) : 5 charge, 0xA/0x14/0x28 points d'attache, 4 repère (0xFFFF scène, 0xFFFE personnage),
+2 joue, 3 attend la fin du plan, 0xB détache, 1 termine. Le sens du roulis choisi par `tools/cs4_camera.py` n'est pas vérifié en jeu.
 
 ### Modèle et images de combat
 
 Modèle d'un acteur : 0x14025D7C0, d'abord `t_attach` (tenue), sinon la fiche du personnage. Le suffixe des `I_BTL*`
-(0x140153A10) est ce qui suit `C_CHR` dans le nom du modèle : un modèle `C_CHR04T` demande `I_BTLFC04T`. Une tenue (`C_CHR028_C10`) garde les images de `028`, sauf
+(0x140153A10) est ce qui suit `C_CHR` dans le nom du modèle : un modèle `C_CHR04B` demande `I_BTLFC04B`. Une tenue (`C_CHR028_C10`) garde les images de `028`, sauf
 `I_BTLSC`, qui peut porter le nom entier. Les ressorts de tissu (0x8A) d'un os absent sont ignorés : Musse et Rutger en ont.
 
 ## Images
 `assets.pka` : `u32 0x7FF7CF0D`, `u32 n`, paquets (nom[32], `u32 k`, k × {nom[64], empreinte[32]}),
 `u32 m`, m × {empreinte[32], `u64` position, `u32` taille stockée, `u32` taille, `u32` type, 4 = LZ4}.
 Un `.pkg` libre dans `data/asset/D3D11` : `u32 0`, `u32 n`, n × 0x50 {nom[64], taille, taille stockée,
-position, 4 = LZ4}. Texture `.phyre` : BC7 à la fin du fichier, de bas en haut ; largeur et hauteur
+position, 4 = LZ4}. Le moteur désigne un paquet par un numéro tiré du nom : `h = 1973`,
+puis `h = h * 33 + c' - 32` (32 bits), où `c' = c - 32` à partir de `@`. P à Y y valent donc 0 à 9 : `C_CHR04R` et `C_CHR042` se confondent. Texture `.phyre` : BC7 à la fin du fichier, de bas en haut ; largeur et hauteur
 juste avant le dernier `PTexture2D`.
 
 `I_CHR_` et `I_CHR_F_` sont numérotés par **id de personnage**, `I_BTL*C` par **numéro de modèle**.
@@ -228,4 +248,6 @@ Petites icônes : cases de 48 pixels, 16 par ligne ; 0 à 399 dans `I_ICONS` (G 
 cases libres 496 à 507 d'une copie, `I_ICONFP`. Fiche de menu (G + `0x20D9D0`, liste `0x38`, 0x30 octets) :
 +2 et +4 ordre, +0x10 et +0x14 décalage vertical du portrait `I_CHR` (deux tailles), +0x20 icône.
 `I_CHR` : 2048 x 2048, tête d'environ 285 pixels centrée vers (1024, 490).
+`I_BTLCHC` : la même silhouette à 0,78, tête vers (350, 1195), fondue à droite.
+Objets 3D d'un effet : leur nom (`E_EF…`) n'est que dans les données, pas dans l'en-tête ; s'il en manque un, le jeu se bloque.
 Ceux du mod finissent par `CS3FreeParty-portrait-<version>`, que le désinstallateur cherche.

@@ -15,8 +15,9 @@ l'équipe de son choix à tout moment de l'histoire. Même principe que
   Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, avec leur arme, leurs crafts, leur
   ordre de bravoure, des quartz à leur mesure et leurs portraits. Six ont une tenue de plus, dix avec
   Cold Steel IV.
-- **Toval et Vita** (expérimental), que l'histoire ne fait jamais combattre. Si tu as aussi Cold Steel IV,
-  `tools/cs4_pack.py` (Python, Linux seulement pour l'instant) reprend de ton jeu leurs modèles, combats et voix, et quatre tenues d'ennemis. Voir [docs/PERSONNAGES.md](docs/PERSONNAGES.md).
+- **Toval, Vita, Randy et Osborne** (expérimental), que l'histoire ne fait jamais combattre à pied : leurs modèles, crafts,
+  S-crafts, effets et voix sont ceux de Cold Steel IV. Il faut ses fichiers, qui ne sont **ni dans ce dépôt ni dans les
+  téléchargements** : ils appartiennent à Falcom. Voir [Les fichiers de Cold Steel IV](#les-fichiers-de-cold-steel-iv).
 - **Presets**, et **priorité** au jeu (défaut) ou à ta formation quand l'histoire change l'équipe.
 - **Personnages prêts à se battre** : celui que l'histoire n'a pas encore amené reçoit le niveau de
   l'équipe, et l'équipement, les quartz et les crafts que l'histoire lui donne à son arrivée.
@@ -69,6 +70,19 @@ mod et les portraits. Sous Linux, ouvre-le avec `bash ./CS3FreeParty.sh --setup 
 désinstallation, retire l'option de lancement et les deux fichiers extraits.
 
 Le mod reconnaît `ed8_3_PC.exe` (anglais/français), md5 `be89036e8ec0a1317f224c7b7e6770c2`.
+
+## Les fichiers de Cold Steel IV
+
+Ils se préparent une seule fois, sur un PC qui a les deux jeux (Linux seulement pour l'instant), et servent ensuite sur
+tes propres PC sans Cold Steel IV :
+
+1. `python3 -I tools/cs4_pack.py` lit ton Cold Steel IV et les met dans Cold Steel III, et dans le dossier `cs4` d'ici.
+2. `./build.sh` prépare `dist/CS3FreeParty-perso` (environ 400 Mo) : installateur, fichiers du 4 et dessins.
+3. Sur l'autre PC, copie ce dossier entier et lance son `CS3FreeParty-Setup.exe` (sous Linux, mets le contenu du dossier
+   à côté de `bin`, puis suis les étapes ci-dessus).
+
+Cette copie n'est que pour toi : git ignore `cs4`, `images` et `dist`. Sans ces fichiers, le mod marche, mais sans ces
+quatre personnages ni quatre tenues d'ennemis. Détails dans [docs/PERSONNAGES.md](docs/PERSONNAGES.md).
 
 ## Compiler
 
