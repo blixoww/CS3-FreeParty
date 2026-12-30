@@ -6,6 +6,7 @@
 
 #include "characters.h"
 #include "core.h"
+#include "enemies.h"
 #include "lang.h"
 #include "log.h"
 
@@ -51,6 +52,9 @@ void SetText(HWND h, const std::wstring& s) { SetWindowTextW(h, s.c_str()); }
 std::wstring OrNone(const game::Party& p) {
   return p.empty() ? Tr(L"(none)", L"(aucune)") : TeamToString(p);
 }
+
+// Those who come with the Cold Steel IV files are not offered if these are not in place.
+bool Shown(const CharInfo& c) { return c.group != kGroupEnemy || enemies::Find(c.id); }
 
 void SyncChecks() {
   for (const auto& c : kChars) {
@@ -226,14 +230,14 @@ void BuildControls() {
   };
   for (const auto& grp : groups) {
     int n = 0;
-    for (const auto& c : kChars) n += c.group == grp.g;
+    for (const auto& c : kChars) n += c.group == grp.g && Shown(c);
     if (!n) continue;
     int rows = (n + grp.cols - 1) / grp.cols;
     int h = 22 + rows * 22 + 4;
     Make(L"BUTTON", grp.title, BS_GROUPBOX, 8, y, W + 4, h);
     int i = 0;
     for (const auto& c : kChars) {
-      if (c.group != grp.g) continue;
+      if (c.group != grp.g || !Shown(c)) continue;
       int col = i % grp.cols, row = i / grp.cols;
       const int width = 435 / grp.cols;
       Make(L"BUTTON", c.name, BS_AUTOCHECKBOX | WS_TABSTOP, 20 + col * width, y + 20 + row * 22, width - 5, 20,

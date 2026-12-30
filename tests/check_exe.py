@@ -39,7 +39,7 @@ for i, k in enumerate(spaces):
     if (b != want) if want else (b[-1] != 60 or 0x6B not in b[:2 + (i == 0)]): bad += 1; print('NOT A SPACE', i, b.hex())
 # Prologues the mod replaces in menu.cpp: the same as in addresses.h.
 menu = open(root + '/src/menu.cpp').read()
-for arr, fn in (('kList', 'kCampList'),):
+for arr, fn in (('kList', 'kCampList'), ('kSwap', 'kSwapMembers')):
     b = bytes(int(x, 16) for x in re.findall(r'0x(..)', re.search(arr + r'\[\d+\] = \{([^}]+)\}', menu)[1]))
     if at(addr[fn], len(b)) != b: bad += 1; print('MISMATCH', arr)
 hk = open(root + '/src/hook.cpp').read()
@@ -53,8 +53,19 @@ for sec, d in tbl.read(game + '/data/text/dat_en/t_item_en.tbl')[1]:
 magic = {}
 for sec, d in tbl.read(game + '/data/text/dat_en/t_magic.tbl')[1]:
     if sec == 'magic': magic.setdefault(struct.unpack_from('<H', d)[0], d)
-from make_enemies import ENEMIES
-female = {e.id: e.female for e in ENEMIES}
+from make_enemies import CS4, ENEMIES
+female = {e.id: e.female for e in ENEMIES + CS4}
+donor = {e.id: e.donor for e in ENEMIES + CS4}
+lines = {}  # character -> its orbment lines, each with its slots
+for sec, d in tbl.read(game + '/data/text/dat_en/t_orb.tbl')[1]:
+    if sec == 'OrbLineList': lines.setdefault(struct.unpack_from('<H', d)[0], []).append([x for x in struct.unpack_from('<%dH' % ((len(d) - 4) // 2), d, 4) if x < 9])
+def kind(item):  # 1 = inflicts an ailment, 2 = lowers a statistic, 0 = neither; one of each per line (0x1403389C0)
+    d = items[item]; return d[d.index(b'\xC8\0\0\0') + 10]
+assert [kind(x) for x in (3440, 3526, 3437)] == [1, 2, 0]
+for e in ENEMIES + CS4:  # what tables.cpp copies: a missing model keeps the character out of the party
+    gone = [e.weapon[0]] if e.weapon[0] not in items else []
+    gone += [k for k in [c.base for c in e.crafts] + [e.order.base] if k not in magic]
+    if gone: bad += 1; print('BAD', e.name, 'copied from nothing', gone)
 c = open(root + '/src/characters.h').read()
 rows = re.findall(r'\{(\d+), L"(\w+)", \w+, (\d+), (\d+), (\d+), (\w+), (\w+), (\d+), (\d+),\s*\{(.*?)\}\},', c, re.S)
 for i, name, w, a, bo, mq, mq2, s, o, q in rows:
@@ -62,6 +73,12 @@ for i, name, w, a, bo, mq, mq2, s, o, q in rows:
     if enemy and (int(w) in items or any(k in magic for k in range(3500 + 50 * (int(i) - 28), 3550 + 50 * (int(i) - 28)))): bad += 1; print('BAD', name, 'id taken')
     need = ([] if enemy else [int(w)]) + [int(a), int(bo)] + [int(m) for m in (mq, mq2) if m.isdigit()] + [int(x) for x in re.findall(r', (\d+)', q)]
     gone = [x for x in need if x not in items]
+    if enemy and not gone:
+        quartz = {int(p): int(x) for p, x in re.findall(r'\{(\d+), (\d+)', q)}; at_pos = 2
+        if sorted(quartz) != list(range(2, 9)) or len(set(quartz.values())) != 7: bad += 1; print('BAD', name, 'quartz twice or missing')
+        for line in lines[donor[int(i)]]:
+            kinds = [k for k in (kind(quartz[p]) for p in range(at_pos, at_pos + len(line))) if k]; at_pos += len(line)
+            if len(kinds) != len(set(kinds)): bad += 1; print('BAD', name, 'two quartz of the same kind on a line')
     # wearer, u16 +2: 0xFFFF = anybody, 0xF100 = men, 0xF101 = women, else one character only
     if enemy: gone += [x for x in need if x in items and struct.unpack_from('<H', items[x], 2)[0] not in (0xFFFF, 0xF100 + female[int(i)])]
     owner = int(i)
@@ -69,5 +86,5 @@ for i, name, w, a, bo, mq, mq2, s, o, q in rows:
     for m in () if enemy else (int(s), int(o)):
         if m and (m not in magic or struct.unpack_from('<H', magic[m], 2)[0] != int(i)): gone.append(m)
     if gone or owner != int(i): bad += 1; print('BAD', name, gone, 'weapon owner', owner)
-print(len(rows), 'characters checked'); bad += len(rows) != 39
+print(len(rows), 'characters checked'); bad += len(rows) != 41
 print('OK' if not bad else f'{bad} PROBLEMS'); sys.exit(bool(bad))

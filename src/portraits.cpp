@@ -29,7 +29,7 @@ using Bytes = std::vector<uint8_t>;
 // End of every package made here: the uninstaller only deletes files that have it, and a new
 // version of the mod makes its own again.
 // Two versions: made from the game's art, or with the player's picture of that enemy (LoadPicture).
-const char kMark[] = "CS3FreeParty-portrait-5a", kMarkPicture[] = "CS3FreeParty-portrait-5b";
+const char kMark[] = "CS3FreeParty-portrait-6a", kMarkPicture[] = "CS3FreeParty-portrait-6b";
 // Put there by tools/cs4_pack.py: the drawings of Cold Steel IV, better than anything made here.
 const char kMarkCs4[] = "CS3FreeParty-portrait-c4";
 static_assert(sizeof(kMark) == sizeof(kMarkPicture));
@@ -39,6 +39,16 @@ bool WriteFileAll(const std::wstring& path, const Bytes& data) {
   if (f == INVALID_HANDLE_VALUE) return false;
   DWORD put = 0;
   bool ok = WriteFile(f, data.data(), static_cast<DWORD>(data.size()), &put, nullptr) && put == data.size();
+  CloseHandle(f);
+  return ok;
+}
+
+bool ReadFileAll(const std::wstring& path, Bytes* data) {
+  HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return false;
+  data->resize(GetFileSize(f, nullptr) & 0xFFFFFF);
+  DWORD got = 0;
+  const bool ok = ReadFile(f, data->data(), static_cast<DWORD>(data->size()), &got, nullptr) && got == data->size() && got;
   CloseHandle(f);
   return ok;
 }
@@ -501,6 +511,34 @@ bool Encode(Img im, Bytes* d) {
   return true;
 }
 
+// Same for a texture followed by its smaller copies, half the size each time.
+bool EncodeAll(Img im, Bytes* d) {
+  int w, h;
+  size_t at, size = 0;
+  if (!TextureOf(*d, &w, &h, &at) || im.w != w || im.h != h || w != h) return false;
+  auto blocks = [](int n) { return static_cast<size_t>((n + 3) / 4); };
+  for (int n = w; n; n /= 2) size += blocks(n) * blocks(n) * 16;
+  if (size >= d->size()) return false;
+  uint8_t* out = d->data() + d->size() - size;
+  for (int n = w; n; n /= 2) {
+    if (n != w) im = Resize(im, n, n);
+    Img level = im;
+    FlipV(&level);
+    for (size_t by = 0; by < blocks(n); ++by)
+      for (size_t bx = 0; bx < blocks(n); ++bx, out += 16) {
+        uint8_t px[16][4];
+        bool empty = true;
+        for (int i = 0; i < 16; ++i) {
+          memcpy(px[i], level.at(std::min<int>(n - 1, static_cast<int>(bx) * 4 + i % 4), std::min<int>(n - 1, static_cast<int>(by) * 4 + i / 4)), 4);
+          empty &= px[i][3] == 0;
+        }
+        if (empty) memset(px, 0, sizeof(px));
+        EncodeBlock(px, out);
+      }
+  }
+  return true;
+}
+
 // Plain greedy LZ4: these images are mostly empty.
 Bytes Lz4Compress(const Bytes& in) {
   Bytes out;
@@ -556,6 +594,7 @@ bool WritePkg(const std::wstring& path, const std::vector<Entry>& files, const c
   return WriteFileAll(tmp, out) && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
+// `mark` null: only Cold Steel IV's.
 bool IsCurrent(const std::wstring& path, const char* mark) {
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
   if (f == INVALID_HANDLE_VALUE) return false;
@@ -563,7 +602,7 @@ bool IsCurrent(const std::wstring& path, const char* mark) {
   DWORD got = 0;
   SetFilePointer(f, -static_cast<LONG>(sizeof(kMark)), nullptr, FILE_END);
   const bool ok = ReadFile(f, tail, sizeof(tail), &got, nullptr) && got == sizeof(tail) &&
-                  (memcmp(tail, mark, sizeof(kMark)) == 0 || memcmp(tail, kMarkCs4, sizeof(kMark)) == 0);
+                  ((mark && memcmp(tail, mark, sizeof(kMark)) == 0) || memcmp(tail, kMarkCs4, sizeof(kMark)) == 0);
   CloseHandle(f);
   return ok;
 }
@@ -574,6 +613,7 @@ class Archive {
     if (f_ != INVALID_HANDLE_VALUE) CloseHandle(f_);
   }
   bool Open(const std::wstring& path) {
+    folder_ = path.substr(0, path.find_last_of(L'\\') + 1);
     f_ = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     uint8_t h[36];
     if (f_ == INVALID_HANDLE_VALUE || !Read(h, 8) || U32(h) != 0x7FF7CF0D) return false;
@@ -596,7 +636,7 @@ class Archive {
   bool Has(const std::string& name) const { return packages_.count(name + ".pkg") != 0; }
   bool Package(const std::string& name, std::vector<Entry>* out) {
     const auto it = packages_.find(name + ".pkg");
-    if (it == packages_.end()) return false;
+    if (it == packages_.end()) return Loose(name, out);
     for (size_t i = 0; i < it->second.size(); i += 96) {
       const char* f = reinterpret_cast<const char*>(it->second.data() + i);
       const auto place = places_.find(std::string(f + 64, 32));
@@ -623,11 +663,28 @@ class Archive {
   }
 
  private:
+  // A file of its own next to the archive: Osborne's drawing, from the Cold Steel IV pack.
+  bool Loose(const std::string& name, std::vector<Entry>* out) {
+    Bytes d;
+    if (!ReadFileAll(folder_ + std::wstring(name.begin(), name.end()) + L".pkg", &d) || d.size() < 8) return false;
+    const uint32_t n = U32(d.data() + 4);
+    if (n > 100 || d.size() < 8 + size_t{n} * 0x50) return false;
+    for (uint32_t i = 0; i < n; ++i) {
+      const char* f = reinterpret_cast<const char*>(d.data() + 8 + i * 0x50);
+      const uint8_t* v = d.data() + 8 + i * 0x50 + 0x40;
+      const uint32_t size = U32(v), stored = U32(v + 4), at = U32(v + 8);
+      Entry e{std::string(f, strnlen(f, 64)), {}};
+      if (at > d.size() || stored > d.size() - at || size > (64u << 20) || !Lz4Decompress(d.data() + at, stored, size, &e.data)) return false;
+      out->push_back(std::move(e));
+    }
+    return n != 0;
+  }
   bool Read(void* p, size_t n) {
     DWORD got = 0;
     return n == 0 || (ReadFile(f_, p, static_cast<DWORD>(n), &got, nullptr) && got == n);
   }
   HANDLE f_ = INVALID_HANDLE_VALUE;
+  std::wstring folder_;
   std::map<std::string, Bytes> packages_, places_;
 };
 
@@ -637,12 +694,10 @@ class Archive {
 enum Source {
   kCutIn,  // I_BTLCBC: the S-craft cut-in, 2048 x 2048
   kRush,   // I_EFC: the S-craft's own effect, drawn around the sides of its sheet
-  kNote,   // I_NOTE_BT: the notebook's 256 x 256 card, on its hexagon background
-  kPhoto,  // I_NOTE_CHR: the notebook's photo, on its paper background
-  kShadow  // nothing in the game: a plain silhouette
+  kNote    // I_NOTE_BT: the notebook's 256 x 256 card, on its hexagon background
 };
-// These are small or empty: the player's own picture, if any, is used everywhere.
-bool IsPoor(Source s) { return s >= kNote; }
+// These are small: the player's own picture, if any, is used everywhere.
+bool IsPoor(Source s) { return s == kNote; }
 struct Face {
   uint16_t id;
   Source source;
@@ -653,8 +708,20 @@ const Face kFaces[] = {
     {31, kCutIn, 1080, 930, 760},  {32, kCutIn, 980, 830, 900},  {33, kRush, 1370, 634, 440},
     {34, kRush, 1300, 554, 420},   {35, kRush, 1380, 704, 340},  {36, kNote, 122, 62, 80},
     {37, kNote, 118, 62, 80},      {38, kNote, 130, 61, 68},     {39, kRush, 480, 484, 560},
-    {42, kPhoto, 115, 56, 104},    {43, kShadow, 128, 84, 84},
+    {40, kCutIn, 1025, 900, 860},  {41, kCutIn, 1000, 850, 740}, {42, kCutIn, 985, 850, 700},  {43, kCutIn, 1072, 860, 680},
 };
+
+// With the Cold Steel IV files: its cut-ins, large and seen from the front.
+const Face kFacesCs4[] = {{35, kCutIn, 1030, 880, 800}, {36, kCutIn, 1060, 900, 820}, {37, kCutIn, 980, 890, 820}, {39, kCutIn, 1030, 870, 760}};
+
+const Face* FaceOf(uint16_t id) {
+  if (enemies::g_hasPack)
+    for (const auto& f : kFacesCs4)
+      if (f.id == id) return &f;
+  for (const auto& f : kFaces)
+    if (f.id == id) return &f;
+  return nullptr;
+}
 
 struct Art {
   Img im;
@@ -663,7 +730,7 @@ struct Art {
 
 // The notebook's card without its background: what is reached from the border through colours like
 // the background's of the same row (or lighter: the hexagons).
-void CutOut(Img* im, bool photo = false) {
+void CutOut(Img* im) {
   const int w = im->w, h = im->h;
   std::vector<uint8_t> out(static_cast<size_t>(w) * h, 0);  // 1 = background
   std::vector<std::pair<int, int>> todo;
@@ -672,7 +739,7 @@ void CutOut(Img* im, bool photo = false) {
     for (int c = 0; c < 3; ++c) {
       std::vector<int> v;
       for (int x = 12; x < 34; ++x)
-        for (int xx : {x, photo ? x : w - 1 - x})
+        for (int xx : {x, w - 1 - x})
           if (im->at(xx, y)[3] > 200) v.push_back(im->at(xx, y)[c]);
       if (v.empty()) continue;
       std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
@@ -686,7 +753,7 @@ void CutOut(Img* im, bool photo = false) {
       lo = std::min(lo, p[c] - back[y * 3 + c]);
       hi = std::max(hi, p[c] - back[y * 3 + c]);
     }
-    return lo > -26 && hi - lo < 40 && !(photo && hi > 20);
+    return lo > -26 && hi - lo < 40;
   };
   auto visit = [&](int x, int y) {
     if (x < 0 || y < 0 || x >= w || y >= h || out[y * w + x] || !like(x, y)) return;
@@ -737,26 +804,6 @@ bool LoadArt(Archive& a, const Face& f, const std::string& model, Art* out) {
     out->im = Crop(out->im, 0, 0, 256, 232);  // under it, the card's rounded edge
     return true;
   }
-  if (f.source == kPhoto) {
-    if (!a.Texture("I_NOTE_CHR" + model, &out->im) || out->im.w != 256) return false;
-    out->im = Crop(out->im, 13, 12, 243, 166);  // inside its white frame
-    for (int y = 0; y < 78; ++y)  // the only one so far, Toval's: his raised hand, cut by the frame
-      for (int x = 158; x < out->im.w; ++x) out->im.at(x, y)[3] = 0;
-    CutOut(&out->im, true);
-    return true;
-  }
-  if (f.source == kShadow) {
-    out->im = Img(256, 232);
-    for (int y = 0; y < 232; ++y)
-      for (int x = 0; x < 256; ++x) {
-        const float dx = x - 128.0f, head = 42 - std::hypot(dx * 1.25f, y - 84.0f), neck = std::min(13 - std::fabs(dx), y - 100.0f);
-        const float body = 1 - std::hypot(dx / 74, (y - 232.0f) / 96);  // shoulders
-        const float in = std::clamp(std::max({head, neck, body * 70}), 0.0f, 1.0f);
-        const uint8_t c[4] = {static_cast<uint8_t>(70 - y / 8), static_cast<uint8_t>(82 - y / 6), static_cast<uint8_t>(140 - y / 4), static_cast<uint8_t>(in * 255)};
-        memcpy(out->im.at(x, y), c, 4);
-      }
-    return true;
-  }
   Img sheet;
   if (!a.Texture("I_EFC" + model + "_0", &sheet) || sheet.w != 2048 || sheet.h != 2048) return false;
   out->im = Img(2048, 2048 - 690);  // above, smaller copies
@@ -771,7 +818,7 @@ std::wstring PicturePath(const std::wstring& game, const char* name) {
   return game + L"\\bin\\x64\\CS3FreeParty-images\\" + std::wstring(name, name + strlen(name)) + L".png";
 }
 
-bool LoadPicture(const std::wstring& path, Img* out) {
+bool LoadPicture(const std::wstring& path, Img* out, bool square = true) {
   struct Input { UINT32 version; void* debug; BOOL noThread, noCodecs; } input = {1, nullptr, FALSE, FALSE};
   struct Data { UINT w, h; INT stride, format; void* scan; UINT_PTR reserved; } data = {};
   HMODULE dll = LoadLibraryW(L"gdiplus.dll");
@@ -793,7 +840,7 @@ bool LoadPicture(const std::wstring& path, Img* out) {
     if (open(path.c_str(), &bitmap) == 0 && bitmap) {
       width(bitmap, &w), height(bitmap, &h);
       const RECT all = {0, 0, static_cast<LONG>(w), static_cast<LONG>(h)};  // x, y, width, height
-      if (w == h && w >= 256 && w <= 4096 && lock(bitmap, &all, 1, 0x26200A, &data) == 0) {  // read, 32-bit ARGB
+      if ((!square || w == h) && w >= 32 && w <= 4096 && h <= 4096 && lock(bitmap, &all, 1, 0x26200A, &data) == 0) {  // read, 32-bit ARGB
         *out = Img(static_cast<int>(w), static_cast<int>(h));
         for (UINT y = 0; y < h; ++y) {
           const uint8_t* from = static_cast<const uint8_t*>(data.scan) + static_cast<ptrdiff_t>(data.stride) * y;
@@ -910,7 +957,7 @@ bool BuildIcons(Archive& a, const std::vector<Img>& faces, const std::wstring& o
 }
 
 // The sheet of small faces and the written name used by the menus (measured on the members').
-Img MenuSheet(const Art& a, const std::wstring& name) {
+Img MenuSheet(const Art& a, const std::wstring& name, const Img& written) {
   Img out(1024, 256);
   constexpr float cx = 80, cy = 89;
   Img head = Sharpen(Place(a, 160, 160, 88 / a.size, cx, cy - 6), 0.3f);
@@ -952,6 +999,10 @@ Img MenuSheet(const Art& a, const std::wstring& name) {
     const uint8_t line[4] = {235, 235, 240, static_cast<uint8_t>(230 * std::min(1.0f, std::min(x - 176, 783 - x) / 90.0f))};
     for (int y = 220; y < 222; ++y) memcpy(out.at(x, y), line, 4);
   }
+  if (written.w == 640 && written.h == 128) {
+    Over(&out, written, 160, 128);
+    return out;
+  }
   const Img text = TextImage(name, 54, white, grey, dark, true, 2);
   Over(&out, text, 480 - text.w / 2, 192 - text.h / 2);
   return out;
@@ -991,6 +1042,96 @@ bool Build(Archive& a, const std::string& kind, const char* from, const std::str
   return WritePkg(out, files, mark);
 }
 
+// The drawing that crosses the screen in an S-craft, for those the game gives none: the effect
+// (cic028_0.eff, Siegfried's, under another name) and its image, framed and leaning like the game's.
+struct Rush {
+  uint16_t id;
+  const char* model;
+  float scale, turn, x, y;  // of the player's full-body picture; no scale: the image is in the game
+};
+const Rush kRushes[] = {{36, "037", 1.25f, -9, 1080, 600}, {37, "039", 1.25f, 8, 1080, 590}, {38, "020", 1.35f, -10, 1000, 580}, {39, "032", 0, 0, 0, 0}};
+constexpr int kRushBottom = 1860;  // cut there, as the game's: the effect never shows lower
+
+Img RushSheet(const Img& full, const Rush& r) {
+  const float k = full.w / 2048.0f, turn = r.turn * 3.14159265f / 180, c = std::cos(turn) * k / r.scale, s = std::sin(turn) * k / r.scale;
+  Img out(2048, 2048);
+  for (int y = 0; y < kRushBottom; ++y)
+    for (int x = 0; x < out.w; ++x) {
+      const float dx = x - r.x, dy = y - r.y, sx = 1024 * k + c * dx + s * dy, sy = 490 * k - s * dx + c * dy;
+      const int x0 = static_cast<int>(std::floor(sx)), y0 = static_cast<int>(std::floor(sy));
+      if (x0 < 0 || y0 < 0 || x0 + 1 >= full.w || y0 + 1 >= full.h) continue;
+      float sum[4] = {};
+      for (int i = 0; i < 4; ++i) {
+        const uint8_t* p = full.at(x0 + i % 2, y0 + i / 2);
+        const float part = (i % 2 ? sx - x0 : 1 - sx + x0) * (i / 2 ? sy - y0 : 1 - sy + y0) * p[3];
+        for (int ch = 0; ch < 3; ++ch) sum[ch] += p[ch] * part;
+        sum[3] += part;
+      }
+      if (sum[3] < 0.5f) continue;
+      uint8_t* p = out.at(x, y);
+      for (int ch = 0; ch < 3; ++ch) p[ch] = static_cast<uint8_t>(std::min(255.0f, sum[ch] / sum[3] + 0.5f));
+      p[3] = static_cast<uint8_t>(std::min(255.0f, sum[3] + 0.5f));
+    }
+  return out;
+}
+
+// Made after the portraits, whose drawings they use. Returns how many files; -1 if one failed.
+int MakeRushes(const std::wstring& game, const std::wstring& outDir) {
+  auto wide = [](const std::string& s) { return std::wstring(s.begin(), s.end()); };
+  const std::wstring effects = game + L"\\data\\effects\\battle\\";
+  Bytes model;
+  int made = 0;
+  bool failed = false;
+  for (const Rush& r : kRushes) {
+    const enemies::Enemy* e = enemies::Find(r.id);
+    if (!e) continue;
+    const std::string number = std::string(r.model) + "_0";
+    const std::wstring file = effects + L"cic" + wide(number) + L".eff";
+    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) {
+      if (model.empty() && !ReadFileAll(effects + L"cic028_0.eff", &model)) return -1;
+      std::string raw(model.begin(), model.end());
+      raw = Swap(Swap(raw, "cic028_0", "cic" + number), "I_EFC028_0", "I_EFC" + number);
+      raw.append(kMark, sizeof(kMark));  // the game stops reading before
+      if (WriteFileAll(file, Bytes(raw.begin(), raw.end()))) ++made;
+      else failed = true;
+    }
+    if (!r.scale) continue;
+    // Cold Steel IV's own full-body drawing if it is there, else the player's picture.
+    const std::string standing = "I_CHR_0" + std::to_string(r.id);
+    const bool native = IsCurrent(game + L"\\data\\asset\\D3D11\\" + wide(standing) + L".pkg", nullptr);
+    const std::wstring picture = PicturePath(game, e->name), pkg = outDir + L"\\I_EFC" + wide(number) + L".pkg";
+    const bool hasPicture = !native && GetFileAttributesW(picture.c_str()) != INVALID_FILE_ATTRIBUTES;
+    const char* mark = hasPicture ? kMarkPicture : kMark;
+    if (IsCurrent(pkg, mark) && !(hasPicture && IsNewer(picture, pkg))) continue;
+    Archive a;
+    std::vector<Entry> files;
+    if (!a.Open(game + L"\\data\\asset\\D3D11\\assets.pka") || !a.Package("I_EFC028_0", &files)) return -1;
+    Img sheet, full;
+    if (native ? a.Texture(standing, &full) : hasPicture && LoadPicture(picture, &full)) sheet = RushSheet(full, r);
+    else {
+      Art art;
+      const Face* f = FaceOf(r.id);
+      if (f && LoadArt(a, *f, r.model, &art)) sheet = Place(art, 2048, 2048, 660 / art.size, 1024, 800);
+      if (!sheet.w) { failed = true; continue; }
+    }
+    bool ok = true;
+    for (auto& f : files) {
+      const size_t head = std::min<size_t>(f.data.size(), 4096);
+      std::string raw(f.data.begin(), f.data.begin() + head);
+      for (const char* c : {"C", "c"}) {
+        raw = Swap(raw, std::string(c) + "028_0", c + number);
+        f.name = Swap(f.name, std::string(c) + "028_0", c + number);
+      }
+      std::copy(raw.begin(), raw.end(), f.data.begin());
+      if (f.name.size() > 6 && f.name.compare(f.name.size() - 6, 6, ".phyre") == 0) ok &= EncodeAll(sheet, &f.data);
+    }
+    if (ok && WritePkg(pkg, files, mark)) ++made;
+    else failed = true;
+  }
+  if (made || failed) Log("S-craft drawings: %d files made%s", made, failed ? ", some failed" : "");
+  return failed ? -1 : made;
+}
+
 std::atomic<bool> g_iconsReady{false};
 
 DWORD WINAPI Worker(LPVOID) {
@@ -1005,9 +1146,7 @@ DWORD WINAPI Worker(LPVOID) {
   return 0;
 }
 
-}  // namespace
-
-int Make(const std::wstring& game, const std::wstring& outDir) {
+int MakePortraits(const std::wstring& game, const std::wstring& outDir) {
   const char *kMemberId = "016", *kMemberModel = "021";  // Aurelia's packages are the templates
   const DWORD started = GetTickCount();
   Archive archive;
@@ -1018,34 +1157,38 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
   auto exists = [](const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
   const char* iconMark = kMark;
   for (size_t i = 0; i < enemies::kEnemyCount; ++i)
-    for (const auto& f : kFaces)
-      if (f.id == enemies::kEnemies[i].id && IsPoor(f.source) && exists(PicturePath(game, enemies::kEnemies[i].name))) iconMark = kMarkPicture;
+    if (const Face* f = FaceOf(enemies::kEnemies[i].id))
+      if (IsPoor(f->source) && exists(PicturePath(game, enemies::kEnemies[i].name))) iconMark = kMarkPicture;
   bool needIcons = !IsCurrent(icons, iconMark);
   for (size_t i = 0; i < enemies::kEnemyCount; ++i)
-    for (const auto& f : kFaces)
-      if (f.id == enemies::kEnemies[i].id && IsPoor(f.source)) needIcons |= IsNewer(PicturePath(game, enemies::kEnemies[i].name), icons);
+    if (const Face* f = FaceOf(enemies::kEnemies[i].id))
+      if (IsPoor(f->source)) needIcons |= IsNewer(PicturePath(game, enemies::kEnemies[i].name), icons);
+  if (enemies::g_hasPack) needIcons |= IsNewer(game + L"\\bin\\x64\\CS3FreeParty-cs4\\liste.txt", icons);  // it adds people
   std::vector<Img> small(enemies::kEnemyCount);
   for (size_t i = 0; i < enemies::kEnemyCount; ++i) {
     const auto& e = enemies::kEnemies[i];
     char id[8];
     snprintf(id, sizeof(id), "%03u", e.id);
-    const std::string model = e.script + 3;  // "chr028"
+    // The number of the drawings ("chr028"), and the one the fight asks for ("C_CHR07G" with the pack).
+    const std::string drawn = e.script + 3, model = e.model ? e.model + 5 : drawn;
     struct Target {
       const char* kind;
       bool byId;
     };
-    const Face* face = nullptr;
-    for (const auto& f : kFaces)
-      if (f.id == e.id) face = &f;
+    const Face* face = FaceOf(e.id);
     if (!face) continue;
-    // The player's picture: for the menu portrait, and for everything if the game has no drawing.
+    // The player's picture: for the standing portraits, and for everything if the game has no drawing.
     const std::wstring picture = PicturePath(game, e.name);
     const bool hasPicture = exists(picture);
-    auto markOf = [&](const Target& t) { return hasPicture && (IsPoor(face->source) || strcmp(t.kind, "I_CHR_") == 0) ? kMarkPicture : kMark; };
+    // Their name in handwriting, as the game's (tools/make_images.py).
+    const std::wstring written = PicturePath(game, (std::string("Nom-") + e.name).c_str());
+    const bool hasName = exists(written);
+    auto markOf = [&](const Target& t) { return (hasPicture && (IsPoor(face->source) || strcmp(t.kind, "I_CHR_") == 0 || strcmp(t.kind, "I_BTLCHC") == 0)) || (hasName && strcmp(t.kind, "I_CHR_F_") == 0) ? kMarkPicture : kMark; };
     std::vector<Target> todo;
     for (const Target& t : {Target{"I_CHR_", true}, {"I_CHR_F_", true}, {"I_BTLFC", false}, {"I_BTLLFC", false}, {"I_BTLCHC", false}, {"I_BTLCBC", false}, {"I_BTLCEC", false}}) {
       const std::string name = std::string(t.kind) + (t.byId ? id : model);
       const std::wstring pkg = outDir + L"\\" + std::wstring(name.begin(), name.end()) + L".pkg";
+      if (IsCurrent(pkg, nullptr)) continue;
       if (!IsCurrent(pkg, markOf(t)) || (markOf(t) == kMarkPicture && IsNewer(picture, pkg))) todo.push_back(t);
     }
     // Five of them have the game's own cut-ins.
@@ -1056,7 +1199,7 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
       return -1;
     }
     Art art;
-    if (!LoadArt(archive, *face, model, &art)) {
+    if (!LoadArt(archive, *face, drawn, &art)) {
       Log("portraits: no drawing found for %s", e.name);
       ++failed;
       continue;
@@ -1075,12 +1218,18 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
       if (archive.Has(pkg)) continue;
       Img im;
       if (kind == "I_CHR_") im = full.w ? Resize(full, 2048, 2048) : Standing(art);
-      else if (kind == "I_CHR_F_") im = MenuSheet(art, name);
+      else if (kind == "I_CHR_F_") {
+        Img hand;
+        if (hasName) LoadPicture(written, &hand, false);
+        im = MenuSheet(art, name, hand);
+      }
       else if (kind == "I_BTLFC") im = BattleFaces(art);
       else if (kind == "I_BTLLFC") im = LinkFace(art);
       else if (kind == "I_BTLCHC") {
-        im = Bust(art, 1024, 2048, 920, 380);
-        Mask(&im, [](float x, float) { return (824 - x) / 70; });
+        const float k = full.w / 2048.0f;
+        // Down to the thighs, where the game puts its own (measured on five of them); a bust without a full drawing.
+        im = full.w ? Place({full, 1024 * k, 490 * k, 285 * k}, 1024, 2048, 0.78 / k, 350, 1195) : Bust(art, 1024, 2048, 920, 380);
+        Mask(&im, [](float x, float) { return (850 - x) / 70; });
       } else {
         if (!cutIn.w) cutIn = Place(art, 2048, 2048, 800 / art.size, 1000, 850);
         im = kind == "I_BTLCBC" ? cutIn : Crop(cutIn, 0, 850 - 256, 2048, 850 + 256);
@@ -1101,6 +1250,13 @@ int Make(const std::wstring& game, const std::wstring& outDir) {
   }
   if (made || failed) Log("portraits: %d made, %d failed, %lu ms", made, failed, GetTickCount() - started);
   return failed ? -1 : made;
+}
+
+}  // namespace
+
+int Make(const std::wstring& game, const std::wstring& outDir) {
+  const int portraits = MakePortraits(game, outDir), rushes = MakeRushes(game, outDir);
+  return portraits < 0 || rushes < 0 ? -1 : portraits + rushes;
 }
 
 void UseIcons() {

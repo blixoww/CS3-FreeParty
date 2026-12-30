@@ -32,6 +32,7 @@ constexpr uint32_t kOffSlotLevels = 0x35A3B0;  // same layout: 0 closed, 1 open
 // The game saves the slot levels of 48 characters and nobody is number 47: its last one holds the mod's
 // "quartz already given" marks, one bit per enemy from 28 on. They follow each save.
 constexpr uint16_t kMarksChar = 47, kMarksSlot = 8, kFirstMarked = 28;
+constexpr uint16_t kBetterMarksSlot = 6;  // same marks for the better quartz of the later sheets
 constexpr uint16_t kSecondMarksSlot = 7;  // same marks for the second master quartz and the first full CP
 constexpr uint32_t kOffChatter = 0x374180;     // table of the lines said in passing (t_active)
 constexpr uint32_t kOrbStride = 0x12;

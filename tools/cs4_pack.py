@@ -1,28 +1,48 @@
 #!/usr/bin/env python3
-"""Toval et Vita comme dans Cold Steel IV : lit VOTRE exemplaire du 4 et prepare, pour le 3, leurs modeles, leurs gestes de
+"""Toval, Vita, Randy et Osborne tels que dans Cold Steel IV : lit VOTRE exemplaire du 4 et prepare, pour le 3, leurs modeles, leurs gestes de
 combat, leurs crafts, leurs effets, leurs voix, les portraits de plusieurs ennemis et des tenues pour quatre d'entre eux.
   python3 -I cs4_pack.py                 installe le pack dans le jeu
   python3 -I cs4_pack.py retire          l'enleve
+  python3 -I cs4_pack.py copie DOSSIER   recopie le pack installe : l'installateur du mod le pose ensuite sur n'importe
+                                         quel PC a vous, sans Cold Steel IV
   python3 -I cs4_pack.py scripts DOSSIER ecrit seulement les scripts d'animation (pour les tests)
 Aucun fichier du 3 n'est modifie : tout porte un nom nouveau, et la liste est dans bin/x64/CS3FreeParty-cs4/liste.txt.
 Rien de ce que cet outil ecrit ne doit etre distribue : ce sont des donnees du jeu, chacun les tire du sien."""
 import os, re, shutil, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cs4_formats, cs4_script, pka, phyre, sen, tbl
+import cs4_camera, cs4_formats, cs4_script, pka, phyre, sen, tbl
 from anim import Asm
 
 GAME3, GAME4 = sen.GAME, cs4_script.GAME4
 PACK = "bin/x64/CS3FreeParty-cs4"
 MARK = b"CS3FreeParty-portrait-c4\0"   # meme longueur que celles de src/portraits.cpp : le mod les garde, le desinstalleur les retire
 # Le modele et les gestes du 4 vivent sous un autre nom : le Toval et la Vita de l'histoire gardent les leurs.
-NEW = {"chr045": "chr04v", "chr046": "chr04t", "equ101": "equ10v"}
-PEOPLE = {"chr045": dict(voices=(17400, "v18_s%04d"), equip="equ101"), "chr046": dict(voices=(17100, "v35_s%04d"), equip=None)}
+# Derniere lettre entre A et O : pour les numeros que le moteur donne aux paquets, P a Y valent 0 a 9 (04R etait 042, voir tests/check_cs4.py).
+NEW = {"chr045": "chr04c", "chr046": "chr04b", "equ101": "equ10c", "chr078": "chr07g", "chr042": "chr04l", "equ088": "equ08l", "equ155": "equ15g"}
+# Voix : (premier numero, combien, nom, numero du premier nom). Les memes suites sont dans src/tables.cpp (kRanges).
+PEOPLE = {"chr045": [(17400, 100, "v18_s%04d", 0)], "chr046": [(17100, 100, "v35_s%04d", 0)],
+          "chr042": [(15900, 90, "v28_s%04d", 0), (16050, 3, "v28_s%04d", 150)],
+          "chr078": [(19800, 38, "v32_s%04d", 0), (19838, 1, "v32_s0014b", 0), (19839, 1, "v32_s0010b", 0), (19850, 3, "v32_s%04d", 50), (19401, 1, "v46_s0001", 0)]}
+def voice_name(pattern, n): return pattern % n if "%" in pattern else pattern
+def voice_file(f): return f.replace("_s0", "_s5") if f[:3] in ("v28", "v32", "v46") else f   # le 3 a deja d'autres voix sous ces noms
 # Portraits : numero de modele -> id que le mod donne au personnage.
-FACES = {"028": 28, "035": 33, "037": 36, "039": 37, "045": 43, "046": 42}
+FACES = {"028": 28, "026_C10": 29, "035": 33, "033": 35, "037": 36, "039": 37, "032": 39, "045": 43, "046": 42, "042": 41, "078": 40}
+# Petite icone du combat, la seule image propre a chaque modele : ces tenues n'en ont dans aucun des deux jeux, elles prennent celle du personnage.
+ICONS = ("026_C00", "030_C00", "020_C00", "032_C00", "042_C00")
 # Tenues que seul le 4 a : un modele de plus pour un personnage qui garde ses gestes du 3 (memes os, sauf des pans de tissu).
-OUTFITS = ("C_CHR022_C01", "C_CHR028_C10", "C_CHR031_C00", "C_CHR035_C00")
+OUTFITS = ("C_CHR022_C01", "C_CHR028_C10", "C_CHR031_C00", "C_CHR035_C00", "C_CHR078_C01")
 # Shaders que le 3 n'a pas -> le plus proche qu'il a (meme squelette, meme transparence ; perd surtout du brouillard).
 SHADERS = {
+    "833BE98296B8A939D78080F67754F479": "F03B6BD528CC0D30BF1D3F7E2FC01A87",
+    "870385F692E574A99725FE593F975AE6": "375158F10EB97D1D43BE1DB9ABD612F5",
+    "01076D896A7C0D8193930ED36C535AB5": "87CD1D5D110FB735254DD5C70A4C2FDD",
+    "0D66874ECCD6DBDE2BEDBFF3A6CC317C": "773EED187B9E0CC932816DAF89C30176",
+    "278B7529E9F52E0E863C898EDA82E1CA": "CD769F1A8FB34394053D455EFE1092F0",
+    "974D3CA0067465A33B7F2C37CEA4A263": "0FBD95C44777C8036AAD1A609AB5FFB8",
+    "A9381CBDE2AAE774DB522F005C1BCCAF": "4EB495FEF524E4BCC3EC9999D10A67C3",
+    "C0B13B222DB7E290B3B3182473D2076E": "8FD82FA349C94A43D6ECBA8BF2B5DEE4",
+    "49FFD0706A1DA94C85DF710ED1BE6DBB": "D7E9974CAA7381A4152B90E6AE827FFA",
+    "7E0A97C892B89A813F1CE153639CAE6A": "C35E2EEED87E1B8245840E918789274D",
     "0E0A2AA1E9ED299FA4EA09DF00AEB55B": "B86FEACEF64A3AD75D412B1F8BF1885F",
     "DB0898DBB545B133C7D9D112DA23E458": "55B5111EB204E9C8D93E73EE96B3BBCB",
     "4E346A14A6466721687E1F6FE2E797CA": "1ECAE489E76DB35E313DC35C34E1CC7B",
@@ -47,14 +67,20 @@ SHADERS = {
     "A69CBC2BC69A98109D1890FE5FF25BAD": "1ECAE489E76DB35E313DC35C34E1CC7B",
     "F4023AB033863CBFE9DF30FC79526C66": "1ECAE489E76DB35E313DC35C34E1CC7B",
     "0DE1A9BD0D2DF24BAB571225CDF2F428": "6CFB4706DE936ED9218523923EC79BCC",
+    "FB6467ECB32F858D61321DB9783F65CE": "788CF40E13CA59185EC06439E100480E",
+    "9AEBF619E38F1A3228B07D0E4F11B614": "301B056F0350D11E0BA6ECD3D53AFB04",
+    "469040F502F14DDF0AE1F912727EF16F": "1AD40FC3D8905F945349421B84740855",
+    "6E87BF3B3B9D9B57504D1DCA731BE63D": "714B6FD2E2705285B41CF0ABFB264BDF",
 }
 
 # --- scripts --------------------------------------------------------------------------------
 # Le 3 garde ses gestes d'exploration et ses poses de scene ; du 4 vient tout ce qui sert en combat.
-SKIP = re.compile(r"PreInit|ReInit|Init|On[A-Z]|AniEv|AniNPC|AniBack|AniResetWorkRun|AniBtlLoad|StopAnime|StopSit|_|AnimeClipTable")
+SKIP = re.compile(r"PreInit|ReInit|Init|On[A-Z]|AniEv|AniNPC|AniBack|AniResetWorkRun|AniBtlLoad|StopAnime|StopSit|_|AnimeClipTable"
+                  r"|Ani(At|De)tach(EQUS50|S50|T22|EQU430|Equ347|EQU327)"   # objets des scenes de l'histoire
+                  r"|AniFieldAttack|AniAssaultAttack")   # attaque de terrain : le coup n'est pas donne pareil dans le 3 (enemy_anim.py)
 FROM4 = re.compile(r"Ani(At|De)tach|ShowEquip|EraseEquip|SpringO|DefaultFace")   # communes, mais liees au modele ou a l'arme
 # Fonctions communes que le 3 n'a pas : reglage de vitesse et attentes de camera ; sans elles le geste est le meme.
-DROP = {"AniBtlBurstWait", "AniBtlBluff", "SET_MOVE_SPEED", "RESET_MOVE_SPEED"}
+DROP = {"AniBtlBurstWait", "AniBtlBluff", "AniBtlWaitInit", "SET_MOVE_SPEED", "RESET_MOVE_SPEED"}
 FREE_SLOTS = {157: 137, 158: 140}   # 157 et 158 : le coup de l'attaque de terrain (enemy_anim.py)
 BATTLE_PACKS = ("_BT1", "_SC1")
 
@@ -124,7 +150,18 @@ def write_script(name, x, data, clips):
 def played(ops): return {i[2].decode() for i in ops if i and i[0] == 0x2C and i[1] == 0xFFFE and i[2] and i[2][:1] != b"_"}
 
 
-def merged(name, game4=None):
+def camera_file(name):
+    """De quoi lire les cameras animees d'un personnage du 4."""
+    a = pka.Archive(GAME4 + "/data/asset/D3D11/assets.pka")
+    def read(clip):
+        for p in ("C_%s%s.pkg" % (name.upper(), k) for k in ("_SC1", "_BT1")):
+            f = p in a.pk and a.clip(p, clip)
+            if f: return a.read(p, f)
+        raise SystemExit("camera introuvable : %s %s" % (name, clip))
+    return read
+
+
+def merged(name):
     """(script complet, {(paquet du 4, paquet nouveau): clips})."""
     d3 = sen.script(name); t3 = sen.table(d3); d4, f4 = cs4_script.read(name)
     take = {n for n in f4 if n not in t3 and not SKIP.match(n) or n in t3 and FROM4.match(n)}
@@ -134,7 +171,7 @@ def merged(name, game4=None):
         if not more: break
         take |= more
     x = Asm(); copy3(x, d3, t3, [n for n in t3 if n not in take and not n.startswith(sen.DATA)])
-    cs4_script.convert(x, {n: f4[n] for n in f4 if n in take}, edit)
+    cs4_script.convert(x, {n: f4[n] for n in f4 if n in take}, edit, cs4_camera.Film(camera_file(name)))
     data = {n: d3[slice(*t3[n])] for n in t3 if n.startswith("_") and n[1:] not in take}
     t4 = sen.table(d4); data.update({n: raw_table(d4, n) for n in t4 if n.startswith("_") and n[1:] in take})
     # Clips : ceux de combat du 4 d'abord ; du 3, tout ce qui n'est pas deja la.
@@ -142,7 +179,7 @@ def merged(name, game4=None):
     need = played([edit(n, t) for n in take for op, _, r in f4[n] for t in [cs4_script.translate(op, r)] if t]); clips = []; packs = {}
     old = clip_records(d3); have = {c for _, _, c in old}
     for m, p, c in all4:
-        if "_C00_" in p or "CHRX" in p or c in {q[2] for q in clips}: continue
+        if "_C00_" in p or "CHRX" in p or c.endswith("_GS") or c in {q[2] for q in clips}: continue   # _GS : cameras, voir cs4_camera.py
         if p.endswith(BATTLE_PACKS) or c in need and (c not in have or c.startswith("BTL_")):
             new = renamed(p.encode()).decode(); clips.append((256 if c.startswith("BTL_") and m == 1 else m, new, c)); packs.setdefault((p, new), []).append(c)
     mine = {c for _, _, c in clips}; clips += [q for q in old if q[2] not in mine]
@@ -207,10 +244,10 @@ class Source:
         return package({"asset_D3D11.xml": (len(x), stored(x)), **out}), infs
 
     def picture(s, package4, symbol, mark=b""):
-        """Paquet d'une image du 4, servi sous le nom que le 3 demande."""
-        files = {}
-        for f in s.a4.pk[package4 + ".pkg"]:
-            d = s.a4.read(package4 + ".pkg", f)
+        """Paquet d'une image du 4 (du 3 si le 4 ne l'a pas), servi sous le nom que le 3 demande."""
+        files = {}; a = s.a4 if package4 + ".pkg" in s.a4.pk else s.a3
+        for f in a.pk[package4 + ".pkg"]:
+            d = a.read(package4 + ".pkg", f)
             if f == "asset_D3D11.xml": d = d.replace(b'symbol="%s"' % package4.encode(), b'symbol="%s"' % symbol.encode()); assert symbol.encode() in d
             files[f] = (len(d), stored(d))
         return package(files, mark)
@@ -232,18 +269,21 @@ def build(say=print):
     for name in PEOPLE:
         d, packs = merged(name); out["%s/%s.dat" % (PACK, name)] = d; models.update(packs)
         effects |= {f.decode() for n, (a, z) in sen.table(d).items() if not n.startswith(sen.DATA) for op, _, r in sen.decode(d, a, z, raw=True)[0] if op == 0x32 and r[0] == 0xA for f in [r[3]]}
+        models.update({(r[3].decode(),) * 2: None for n, (a, z) in sen.table(d).items() if not n.startswith(sen.DATA) for op, _, r in sen.decode(d, a, z, raw=True)[0]   # objets poses sur le terrain
+                       if op == 0x33 and r[0] == 0x1E and r[3].decode() + ".pkg" not in s.a3.pk})
         models["C_" + name.upper(), renamed(("C_" + name.upper()).encode()).decode()] = None
     d, packs = summoned(); models.update(packs); models["C_CHR971", "C_CHR971"] = None
     for lang in os.listdir(GAME3 + "/data/scripts/ani"): out["data/scripts/ani/%s/chr971.dat" % lang] = d
     models.update({(m, m): None for m in OUTFITS})
-    models["C_EQU101", "C_EQU10V"] = models["C_EQU175", "C_EQU175"] = None
+    for m in ("C_EQU101", "C_EQU175", "C_EQU088", "C_EQU088_S", "C_EQU155", "C_EQU347"): models[m, renamed(m.encode()).decode()] = None
     say("scripts : %d effets demandes" % len(effects))
     # Effets que le 3 n'a pas, avec leurs images et leurs objets.
     for f in sorted(effects):
         if "data/effects/" + f not in known and os.path.exists("%s/data/effects/%s" % (GAME3, f)): continue
         t, _, _, d, _ = cs4_formats.effect(open("%s/data/effects/%s" % (GAME4, f), "rb").read()); out["data/effects/" + f] = d
-        objects = {x.decode() for x in re.findall(rb"E_EF\d\w+", d)}   # l'en-tete ne les annonce pas
-        images |= {x for x in t if x + ".pkg" not in s.a3.pk}; models.update({(x, x): None for x in objects if x + ".pkg" not in s.a3.pk})
+        objects = {x.decode() for x in re.findall(rb"E_EF(?!FECT)\w+", d)}   # l'en-tete ne les annonce pas
+        images |= {x for x in t if x + ".pkg" not in s.a3.pk and x != "STEALTH"}   # STEALTH : l'image de l'ecran, un nom que le moteur connait
+        models.update({(x, x): None for x in objects if x + ".pkg" not in s.a3.pk})
     for i in sorted(images): out[asset % i] = s.picture(i, i)
     for (old, new), clips in sorted(models.items()):
         assert new + ".pkg" not in s.a3.pk, new
@@ -253,23 +293,23 @@ def build(say=print):
         say("  %-14s %s" % (new, "%d clips" % len(clips) if clips else "modele"))
     # Voix : anglais et japonais ne sont pas ranges pareil dans les deux jeux.
     voices = tbl.read(GAME4 + "/data/text/dat_en/t_voice.tbl")[1]; n = 0
-    for name, who in PEOPLE.items():
-        first, pattern = who["voices"]
+    for first, count, pattern, start in (r for who in PEOPLE.values() for r in who):
         for _, b in voices:
             i, = struct.unpack_from("<H", b)
-            if not first <= i < first + 100: continue
-            f = b[3:b.index(0, 3)].decode(); assert f == pattern % (i - first), f
+            if not first <= i < first + count: continue
+            f = b[3:b.index(0, 3)].decode(); assert f == voice_name(pattern, start + i - first), f
             for old, new in (("voice", "voice_us"), ("voice_jp", "voice")):
                 p = "%s/data/%s/opus/%s.opus" % (GAME4, old, f)
-                if os.path.exists(p): out["data/%s/opus/%s.opus" % (new, f)] = open(p, "rb").read(); n += 1
+                if os.path.exists(p): out["data/%s/opus/%s.opus" % (new, voice_file(f))] = open(p, "rb").read(); n += 1
     say("voix : %d fichiers" % n)
     # Portraits : menu, visages, combat, liens et S-craft, dans le dessin du 4.
     # Ceux du combat portent le numero du modele : les nouveaux modeles ont donc aussi les leurs.
     for model, i in FACES.items():
-        numbers = [model, *(z[3:].upper() for a, z in NEW.items() if a == "chr" + model)]
-        for old, new in (("I_ST_C" + model, "I_CHR_%03d" % i), ("I_FC_C" + model, "I_CHR_F_%03d" % i), *(("I_BTL%s%s" % (k, model), "I_BTL%s%s" % (k, n)) for k in ("FC", "LFC", "CHC", "CBC", "CEC") for n in numbers)):
+        numbers = [model[:3], *(z[3:].upper() for a, z in NEW.items() if a == "chr" + model)]
+        for old, new in (("I_ST_C" + model, "I_CHR_%03d" % i), ("I_FC_C" + model, "I_CHR_F_%03d" % i), *(("I_BTL%s%s" % (k, model), "I_BTL%s%s" % (k, n)) for k in ("FC", "LFC", "CHC", "CBC", "CEC", "SC") for n in numbers)):
             if old + ".pkg" in s.a4.pk and new + ".pkg" not in s.a3.pk: out[asset % new] = s.picture(old, new, MARK)
-    for m in OUTFITS: out[asset % ("I_BTLSC" + m[5:])] = s.picture("I_BTLSC" + m[5:], "I_BTLSC" + m[5:], MARK)   # la seule qui porte la tenue
+    for m in OUTFITS: out[asset % ("I_BTLSC" + m[5:])] = s.picture("I_BTLSC" + m[5:], "I_BTLSC" + m[5:], MARK)
+    for m in ICONS: out[asset % ("I_BTLSC" + m)] = s.picture("I_BTLSC" + m[:3], "I_BTLSC" + m, MARK)
     return out
 
 
@@ -291,6 +331,15 @@ def remove():
     shutil.rmtree(GAME3 + "/" + PACK, ignore_errors=True)
 
 
+def copy(folder):
+    files = listed()
+    if not files: raise SystemExit("aucun pack installe")
+    shutil.rmtree(folder + ".neuf", ignore_errors=True)
+    for f in [PACK + "/liste.txt", *files]:
+        p = folder + ".neuf/" + f; os.makedirs(os.path.dirname(p), exist_ok=True); shutil.copy2(GAME3 + "/" + f, p)
+    shutil.rmtree(folder, ignore_errors=True); os.rename(folder + ".neuf", folder)
+
+
 def install():
     out = build(); known = set(listed())
     foreign = [f for f in out if os.path.exists(GAME3 + "/" + f) and f not in known and not ours(GAME3 + "/" + f)]
@@ -301,11 +350,13 @@ def install():
         p = GAME3 + "/" + f; os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "wb") as g: g.write(d)
     print("pack installe : %d fichiers, %d Mo" % (len(out), sum(map(len, out.values())) >> 20))
+    copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cs4"))   # build.sh en fait la copie personnelle du mod
 
 
 if __name__ == "__main__":
     what = sys.argv[1:]
     if what == ["retire"]: remove(); print("pack retire")
+    elif what[:1] == ["copie"] and len(what) == 2: copy(os.path.abspath(what[1])); print("copie faite")
     elif what[:1] == ["scripts"]:
         for name in PEOPLE: open("%s/%s.dat" % (what[1], name), "wb").write(merged(name)[0])
     elif not what: install()

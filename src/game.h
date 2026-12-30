@@ -118,6 +118,10 @@ void LearnBraveOrder(uint16_t id);
 // one of them would only learn it at their next level.
 void LearnCrafts(uint16_t id);
 
+// Exchanges the quartz of the sheets of earlier versions for those of this one, once per enemy and per save.
+// Those the player changed stay.
+void ImproveQuartz(uint16_t id);
+
 // The second master quartz of an enemy left without one by an earlier version, and full CP. Once per enemy
 // and per save: one taken off stays off.
 void CompleteSecondQuartz(uint16_t id);

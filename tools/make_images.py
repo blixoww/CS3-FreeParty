@@ -1,48 +1,56 @@
 #!/usr/bin/env python3
-"""Frames full-body drawings the way the game frames its members' (needs Pillow).
+"""Drawings for the enemies whose full-body picture is in neither game (needs Pillow).
 
     python3 tools/make_images.py <folder of drawings> <output folder>
 
-Each drawing (transparent background) becomes <output>/<Enemy>.png, 1536 x 1536, face centre and
-head height at the members' place. The mod takes them from bin/x64/CS3FreeParty-images. They are
-Falcom's drawings: never versioned (.gitignore)."""
+Each drawing (transparent background) becomes <output>/<Enemy>.png, square, face centre and head
+height at the members' place; a font (nom.ttf in the first folder) writes <output>/Nom-<Enemy>.png,
+the name of the menus. The mod takes them from bin/x64/CS3FreeParty-images. They are Falcom's
+drawings, enlarged 4 times by Real-ESRGAN (x4plus-anime): never versioned (.gitignore)."""
 import os, sys
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-SIZE = 1536
 X, Y, HEAD = 1024 / 2048, 490 / 2048, 285 / 2048   # measured on Rean's and Aurelia's menu portraits
 
-# Enemy: file, face centre, head height (pixels of the file)
+# Enemy: name, side of the result (larger for the S-craft's drawing), and for a drawing that is not framed yet: face centre, head height, last column.
 DRAWINGS = {
-    "Siegfried": ("siegfried.png", 375, 585, 115), "Victor": ("victor.png", 600, 580, 100),
-    "Rufus": ("rufus.png", 393, 107, 98), "Rutger": ("rutger.png", 543, 292, 98),
-    "Shirley": ("shirley.png", 193, 217, 105), "Duvalie": ("dubarry.png", 464, 57, 100),
-    "McBurn": ("mcburn.png", 237, 118, 112), "Arianrhod": ("arianrhod.png", 710, 53, 103),
-    "Ines": ("aines.png", 410, 587, 108), "Ennea": ("ennea.png", 453, 615, 110),
-    "Campanella": ("campanella.png", 293, 187, 108),
-    # Toval: Cold Steel II's site, cut out of its dark background and enlarged 3 times (tools/cut_toval.py).
-    "Toval": ("toval.png", 578, 240, 255), "Vita": ("clotilde.png", 365, 124, 109),
-    # Wallace: Trails into Reverie's drawing, 356 x 748, enlarged 4 times by Real-ESRGAN (x4plus-anime).
-    "Wallace": ("wallace.png", 672, 228, 392),
+    "Rufus": ("Rufus Albarea", 2048), "Rutger": ("Rutger Claussell", 2048), "Shirley": ("Shirley Orlando", 2048),
+    "McBurn": ("McBurn", 2048), "Arianrhod": ("Arianrhod", 2048), "Campanella": ("Campanella", 2048), "Osborne": ("Giliath Osborne", 2048),
+    "Wallace": ("Wallace Bardias", 2816, 672, 228, 392),   # Trails into Reverie's
 }
 
 
-def frame(im, x, y, head):
-    k = HEAD * SIZE / head
+def frame(im, size, x, y, head):
+    k = HEAD * size / head
     big = im.convert("RGBa").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).convert("RGBA")
-    out = Image.new("RGBA", (SIZE, SIZE))
-    left, top = round(x * k - X * SIZE), round(y * k - Y * SIZE)
-    out.paste(big.crop((left, top, left + SIZE, top + SIZE)), (0, 0))
+    out = Image.new("RGBA", (size, size))
+    left, top = round(x * k - X * size), round(y * k - Y * size)
+    out.paste(big.crop((left, top, left + size, top + size)), (0, 0))
     return out
+
+
+def written(text, font):
+    """640 x 128, over the line of the menu: white to grey, light shadow, like the game's names."""
+    k, size = 4, 330
+    while (f := ImageFont.truetype(font, size)).getlength(text) > 560 * k: size -= 4
+    mask = Image.new("L", (640 * k, 128 * k))
+    ImageDraw.Draw(mask).text((320 * k, 88 * k), text, font=f, fill=255, anchor="ms", stroke_width=4, stroke_fill=255)
+    mask = mask.resize((640, 128), Image.LANCZOS)
+    top, bottom = mask.getbbox()[1], 92
+    ink = Image.new("RGB", (1, 128)); ink.putdata([(round(185 + 70 * min(1, max(0, (y - top) / (bottom - top)))),) * 3 for y in range(128)])
+    shadow = Image.new("L", mask.size); shadow.paste(mask, (2, 2)); shadow = shadow.filter(ImageFilter.GaussianBlur(1.2)).point(lambda v: v * 2 // 3)
+    out = Image.new("RGBA", mask.size, (30, 30, 34, 0)); out.putalpha(shadow)
+    ink = ink.resize(mask.size).convert("RGBA"); ink.putalpha(mask)
+    return Image.alpha_composite(out, ink)
 
 
 if __name__ == "__main__":
     src, dst = sys.argv[1:3]
     os.makedirs(dst, exist_ok=True)
-    for name, (file, x, y, head) in DRAWINGS.items():
-        path = os.path.join(src, file)
-        if not os.path.exists(path):
-            print(name, "missing:", file)
-            continue
-        frame(Image.open(path).convert("RGBA"), x, y, head).save(os.path.join(dst, name + ".png"), optimize=True)
-        print(name)
+    for name, (text, size, *face) in DRAWINGS.items():
+        path, font = os.path.join(src, name + ".png"), os.path.join(src, "nom.ttf")
+        if os.path.exists(font): written(text, font).save(os.path.join(dst, "Nom-%s.png" % name), optimize=True)
+        if not os.path.exists(path): print(name, "missing"); continue
+        im = Image.open(path).convert("RGBA")
+        (frame(im, size, *face) if face else im.resize((size, size), Image.LANCZOS)).save(os.path.join(dst, name + ".png"))
+        print(name, size)

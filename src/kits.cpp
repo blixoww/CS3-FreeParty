@@ -198,7 +198,7 @@ bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level) {
   OpenSlot(id, 0);
   if (GiveQuartz(id, kit.masterQuartz, 0) && e) RaiseMasterQuartz(kit.masterQuartz, Level(id));
   const int quartz = FillOrbment(*c);
-  if (c->group == kGroupEnemy) OpenQuartzSlots(id), GiveSubMaster(*c), MarkQuartzGiven(id);
+  if (c->group == kGroupEnemy) OpenQuartzSlots(id), GiveSubMaster(*c), MarkQuartzGiven(id), MarkQuartzGiven(id, kBetterMarksSlot);
   if (c->group == kGroupEnemy && SlotLevels(id)[1]) MarkQuartzGiven(id, kSecondMarksSlot);
 
   // Crafts: those of their level, then the S-craft and the brave order the story teaches apart.
@@ -231,6 +231,23 @@ void FillEmptyOrbment(uint16_t id) {
   GiveSubMaster(*c);
   UpdateStats(id);
   Log("char %u had no quartz: %d given, master quartz %u and %u", id, quartz, orb[0], orb[1]);
+}
+
+void ImproveQuartz(uint16_t id) {
+  if (!enemies::Find(id) || !Ready() || NeverSetUp(id) || !MarkQuartzGiven(id, kBetterMarksSlot)) return;
+  uint16_t* orb = Orb(id);
+  int changed = 0;
+  for (const auto& b : kBetterQuartz)
+    for (uint16_t slot = 2; b.id == id && slot < 9; ++slot) {
+      if (orb[slot] != b.before) continue;
+      orb[slot] = kEmptySlot;  // exchanged: the game would put the old one in the bag
+      if (GiveQuartz(id, b.after, slot)) ++changed;
+      else orb[slot] = b.before;
+      break;
+    }
+  if (!changed) return;
+  UpdateStats(id);
+  Log("char %u: %d quartz replaced by better ones", id, changed);
 }
 
 void CompleteSecondQuartz(uint16_t id) {
@@ -267,6 +284,15 @@ void LearnCrafts(uint16_t id) {
       if (known.data[i] == craft) return true;
     return false;
   };
+  // The S-craft is taught apart: whoever came before the mod had one for them does not know it.
+  const CharInfo* c = FindChar(id);
+  static uint32_t taught[kMaxCharId] = {};  // same, for the S-craft
+  if (c && c->sCraft && !knows(c->sCraft) && taught[id] != (Level(id) << 16 | known.count)) {
+    At<void (*)(void*, uint16_t, uint16_t, uint8_t)>(addr::kLearnCraft)(Inv(), id, c->sCraft, 0);
+    At<void (*)(void*, uint16_t, uint16_t)>(addr::kSetSCraft)(Inv(), id, c->sCraft);
+    Log("char %u: S-craft %u learned (%s)", id, c->sCraft, knows(c->sCraft) ? "ok" : "refused");
+    taught[id] = Level(id) << 16 | known.count;
+  }
   bool all = true;
   for (size_t i = 0; i < e->craftCount; ++i) all &= knows(e->crafts[i].id);
   const uint32_t before = known.count;

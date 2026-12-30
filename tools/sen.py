@@ -100,7 +100,7 @@ def fmt(op, v):
         yield from "f" * (3 + (0xFE02 <= k <= 0xFE04)) + "fbh"
     elif op in (0xC0, 0x98):
         h = v[0]; yield "h"
-        yield from {0xC0: {2: "f", 3: "sffffff", 4: "sb"}, 0x98: {1: "f", 2: "f", 3: "hb", 0x3E8: "fb", 0x3E9: "fb"}}[op].get(
+        yield from {0xC0: {2: "f", 3: "sffffff", 4: "sb"}, 0x98: {1: "f", 2: "f", 3: "hb", 0xBB8: "ffhf", 0x3E8: "fb", 0x3E9: "fb"}}[op].get(
             h, "f" if op == 0xC0 else "")
     elif op == 0x75:
         c = v[0]; yield "b"; k = v[0]; yield "b"
@@ -159,7 +159,7 @@ class Reader:
             if op == 0x40:
                 k = self.one("h"); r += [k] + [self.one("f") for _ in range(3 + (0xFE02 <= k <= 0xFE04))]
                 return (op, a, r + [self.one("f"), self.one("b"), self.one("h")])
-            f = {0xC0: {2: "f", 3: "sffffff", 4: "sb"}, 0x98: {1: "f", 2: "f", 3: "hb", 0x3E8: "fb", 0x3E9: "fb"}}[op].get(
+            f = {0xC0: {2: "f", 3: "sffffff", 4: "sb"}, 0x98: {1: "f", 2: "f", 3: "hb", 0xBB8: "ffhf", 0x3E8: "fb", 0x3E9: "fb"}}[op].get(
                 h, "f" if op == 0xC0 else "")
             return (op, a, r + [self.one(c) for c in f])
         if op == 0x75:

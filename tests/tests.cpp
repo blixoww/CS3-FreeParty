@@ -42,18 +42,25 @@ static void Rules() {
     CHECK(space <= 60 && space >= 44 && rules::FacesWidth(4, 3, others, space) <= 1220);
     CHECK(space == 60 || rules::FacesWidth(4, 3, others, space + 1) > 1220);
   }
-  // Second master quartz: the 28 of the game, each once; the 14 enemies all get one beside 14 already lent.
+  // Better quartz: each replaces one that is no longer in the sheet by one that is.
+  for (const auto& b : kBetterQuartz) {
+    const CharInfo* c = FindChar(b.id);
+    int before = 0, after = 0;
+    for (const auto& q : c->quartz) before += q.item == b.before, after += q.item == b.after;
+    CHECK(c->group == kGroupEnemy && before == 0 && after == 1);
+  }
+  // Second master quartz: the 28 of the game, each once; all the enemies who fit beside 14 already lent get one.
   std::set<uint16_t> lent = {3200, 3201, 3202, 3203, 3205, 3206, 3208, 3209, 3211, 3212, 3213, 3215, 3222, 3227};
+  int served = 0;
   for (const auto& c : kChars) {
     if (c.group != kGroupEnemy) continue;
     const auto order = rules::SecondQuartzOrder(c.subMaster);
     const std::set<uint16_t> all(order.begin(), order.end());
     CHECK(order.front() == c.subMaster && order.size() == 28 && all.size() == 28 && *all.begin() == 3200 && *all.rbegin() == 3227);
-    bool got = false;
     for (uint16_t item : order)
-      if (item != c.masterQuartz && lent.insert(item).second) { got = true; break; }
-    CHECK(got);
+      if (item != c.masterQuartz && lent.insert(item).second) { ++served; break; }
   }
+  CHECK(served == 14 && lent.size() == 28);
   CHECK(rules::MasterQuartzLevel(1) == 2 && rules::MasterQuartzLevel(45) == 6 && rules::MasterQuartzLevel(99) == 7);
   CHECK(rules::Consistent({0, 1, 2, 3, 4}, {4}));
   CHECK(!rules::Consistent({0, 1, 2, 3, 4}, {}));
@@ -84,8 +91,9 @@ static void Characters() {
     CHECK(c.id < rules::kMaxCharId && ids.insert(c.id).second && FindChar(c.id) == &c);
     CHECK(FindCharByName(c.name) == &c);
     CHECK(weapons.insert(c.weapon).second);
-    // One each, but for two enemies who share the one of a member of the same school or style.
-    CHECK(quartz.insert(c.masterQuartz).second || (c.id == 33 && c.masterQuartz == 3202) || (c.id == 38 && c.masterQuartz == 3218));
+    // One each, but for the enemies who share the one of a member of the same school or style, and the Cold Steel IV ones.
+    CHECK(quartz.insert(c.masterQuartz).second || (c.id == 33 && c.masterQuartz == 3202) || (c.id == 38 && c.masterQuartz == 3218) ||
+          (c.id == 40 && c.masterQuartz == 3210) || (c.id == 41 && c.masterQuartz == 3205));
     // t_magic: 50 ids per character from 2000, S-craft at +20, brave order at +30.
     if (c.group != kGroupEnemy) CHECK(c.order / 50 * 50 == c.order - 30 && (c.sCraft == 0 || c.sCraft == c.order - 10));
     uint16_t last = 1;
@@ -95,7 +103,7 @@ static void Characters() {
       last = q.position;
     }
   }
-  CHECK(ids.size() == 39);
+  CHECK(ids.size() == 41);
 }
 
 static void Ini() {
@@ -245,16 +253,20 @@ int main(int argc, char** argv) {
   const char *game = argc > 1 ? argv[1] : nullptr, *out = argc > 2 ? argv[2] : nullptr;
   Enemies(enemies::kEnemies, enemies::kEnemyCount, game, out, nullptr);
   Enemies(enemies::kCs4Enemies, enemies::kCs4EnemyCount, game, out, argc > 3 ? argv[3] : nullptr);
-  CHECK(aniscript::LoadPack(L"C:\\nowhere") == 0 && !enemies::Find(42)->model);
+  CHECK(aniscript::LoadPack(L"C:\\nowhere") == 0 && enemies::kEnemyCount == 12);
+  for (uint16_t id : {40, 41, 42, 43}) CHECK(!enemies::Find(id));
   // With a fifth argument, the pack is installed in the game and must be accepted.
   if (argc > 4) {
     const std::string dir = argv[1];
-    CHECK(aniscript::LoadPack(std::wstring(dir.begin(), dir.end())) == 2 && enemies::Find(42)->model && enemies::Find(43)->model);
-    printf("pack accepted: %s, %s\n", enemies::Find(42)->model ? enemies::Find(42)->model : "no", enemies::Find(43)->model ? enemies::Find(43)->model : "no");
+    CHECK(aniscript::LoadPack(std::wstring(dir.begin(), dir.end())) == 4);
+    for (uint16_t id : {40, 41, 42, 43}) CHECK(enemies::Find(id) && enemies::Find(id)->model);
+    printf("Cold Steel IV files accepted, %u failed\n", static_cast<unsigned>(g_failed));
     return g_failed != 0;
   }
   enemies::UseCs4(enemies::kCs4Enemies[0]);
-  CHECK(enemies::Find(42) && enemies::Find(42)->model && !enemies::Find(43)->model);
+  CHECK(enemies::Find(42) && enemies::Find(42)->model && !enemies::Find(43));
+  for (size_t i = 0; i < enemies::kCs4EnemyCount; ++i) enemies::UseCs4(enemies::kCs4Enemies[i]);
+  CHECK(enemies::kEnemyCount == 12 + enemies::kCs4EnemyCount && enemies::Find(40)->model && enemies::Find(41)->model);
   Rules();
   Scenes();
   Aim();

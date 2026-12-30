@@ -61,7 +61,7 @@ void NotifyUi() {
 bool g_enemyScripts = false, g_enemyTables = false;
 bool Usable(uint16_t id) {
   const CharInfo* c = FindChar(id);
-  return !c || c->group != kGroupEnemy || (g_enemyScripts && g_enemyTables);
+  return !c || c->group != kGroupEnemy || (g_enemyScripts && g_enemyTables && enemies::Find(id) && tables::HasEnemy(id));
 }
 game::Party Usable(const game::Party& ids) {
   game::Party out;
@@ -380,9 +380,10 @@ void CompleteEnemies() {
   game::Party ids = game::ReadParty();
   ids.push_back(enemies::kEnemies[s_next++ % enemies::kEnemyCount].id);
   for (auto id : ids)
-    if (enemies::Find(id)) {
+    if (enemies::Find(id) && tables::HasEnemy(id)) {
       game::OpenQuartzSlots(id);
       game::FillEmptyOrbment(id);
+      game::ImproveQuartz(id);
       game::CompleteSecondQuartz(id);
       game::LearnCrafts(id);
       game::LearnBraveOrder(id);
@@ -604,7 +605,7 @@ DWORD WINAPI BootThread(LPVOID) {
     else Log("enemy animations unavailable: enemies turned off");
     hook::InstallCloseHook(&OnGameClosing);
     hook::InstallLeaderHook(&StoryLeader);
-    if (!menu::InstallHooks()) Log("sub-menus: only show the party");
+    if (!menu::InstallHooks()) Log("menus: not all of them could be adapted");
     if (g_cfg.gameDebugLog) hook::InstallGameDebugLog();
     std::lock_guard<std::mutex> lock(g_mu);
     g_snap.actorHook = hooked;

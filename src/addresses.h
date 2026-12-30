@@ -43,6 +43,7 @@ constexpr uintptr_t kListAppend = 0x140139750;   // list of u16, u16*
 // Return address of kCampList where the faces of the sub-menus and shops (equipment, orbment, status...)
 // ask for their "Reserve": those the story made available outside the party.
 constexpr uintptr_t kFacesReserve = 0x14044A3F7;
+constexpr uintptr_t kSwapMembers = 0x140240DB0;  // team screen: picks two people and swaps them (hooked)
 // The rest of the same function places the faces, 60 apart: that number is in five of its instructions.
 constexpr uintptr_t kFacesWidth = 0x14044A509;
 
@@ -99,6 +100,7 @@ inline constexpr Signature kCode[] = {
     {kFree, "\xE9\x2B\x53\x10\x00\xCC\xCC\xCC", 8},
     {kCampList, "\x40\x53\x55\x41\x54\x41\x56\x41\x57\x48\x83\xEC\x30\x45\x33\xE4", 16},
     {kListAppend, "\x48\x89\x5C\x24\x10\x48\x89\x74\x24\x18\x41\x56\x48\x83\xEC\x30", 16},
+    {kSwapMembers, "\x48\x8B\xC4\x48\x89\x58\x10\x48\x89\x68\x18\x48\x89\x70\x20\x57\x41\x54", 18},
     {kFacesReserve, "\x41\x8B\xDF\x44\x39\x7D\x0F\x76", 8},
     {kDebugPrintf, "\x48\x89\x54\x24\x10\x4C\x89\x44\x24\x18\x4C\x89\x4C\x24\x20\x53\x57", 17},
 };

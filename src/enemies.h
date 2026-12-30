@@ -94,8 +94,8 @@ struct Enemy {
 };
 
 extern Enemy kEnemies[];  // changed once, before the game starts, by UseCs4
-extern const size_t kEnemyCount;
-// The same characters with what tools/cs4_pack.py takes from the player's own Cold Steel IV. Their
+extern size_t kEnemyCount;  // Toval, Vita, Randy and Osborne come with their Cold Steel IV files
+// Those the story never makes fight: model, fights and voices of Cold Steel IV (tools/cs4_pack.py). Their
 // functions extend the script of the pack, not the one of the game.
 extern const Enemy kCs4Enemies[];
 extern const size_t kCs4EnemyCount;
@@ -111,9 +111,9 @@ inline const Enemy* Find(uint16_t id) {
   return nullptr;
 }
 
+// kEnemies has room for all of kCs4Enemies (checked by the tests).
 inline void UseCs4(const Enemy& e) {
-  for (size_t i = 0; i < kEnemyCount; ++i)
-    if (kEnemies[i].id == e.id) kEnemies[i] = e;
+  if (!Find(e.id)) kEnemies[kEnemyCount++] = e;
 }
 
 }  // namespace enemies

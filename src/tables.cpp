@@ -141,7 +141,14 @@ class Growing {
   uint8_t* data_ = nullptr;
 };
 
-// `fill` is called for each enemy; false = the game has nothing to copy from.
+bool g_missing[64] = {};  // by character id: something could not be added, never put that one in the party
+
+void Miss(const Enemy& e, const char* what) {
+  Log("tables: %s of %s could not be added", what, e.name);
+  if (e.id < 64) g_missing[e.id] = true;
+}
+
+// `fill` is called for each enemy; false = the game has nothing to copy from, that enemy is left out.
 template <typename Fill>
 bool Grow(const char* what, uint32_t object, uint32_t off, size_t stride, size_t extra, Fill fill) {
   Growing g(object, off, stride, extra * enemies::kEnemyCount);
@@ -149,14 +156,10 @@ bool Grow(const char* what, uint32_t object, uint32_t off, size_t stride, size_t
     Log("tables: %s not found", what);
     return false;
   }
-  bool ok = true;
   for (size_t i = 0; i < enemies::kEnemyCount; ++i)
-    if (!fill(g, enemies::kEnemies[i])) {
-      Log("tables: %s of %s could not be added", what, enemies::kEnemies[i].name);
-      ok = false;
-    }
+    if (!fill(g, enemies::kEnemies[i])) Miss(enemies::kEnemies[i], what);
   g.Commit();
-  return ok;
+  return true;
 }
 
 void FillEffects(uint8_t* r, const enemies::Effect (&effects)[4]) {
@@ -269,11 +272,19 @@ std::string ModelOf(const Enemy& e) {
 // { table, u16 id +8, name +0x10, text +0x18, u16, volume, ..., u16 +0x34: 0 = sound, else voice }.
 bool AddVoices() {
   struct Range {
-    uint16_t character, first;
+    uint16_t character, first, count;
     const char* name;
+    unsigned start;  // the number in the first name
   };
-  constexpr Range kRanges[] = {{42, 17100, "v35_s%04u"}, {43, 17400, "v18_s%04u"}};
-  constexpr uint32_t kVoiceSize = 0x38, kEach = 85;
+  // Same as PEOPLE in tools/cs4_pack.py.
+  constexpr Range kRanges[] = {{42, 17100, 85, "v35_s%04u", 0},  {43, 17400, 85, "v18_s%04u", 0},
+                               {41, 15900, 90, "v28_s%04u", 5000},  {41, 16050, 3, "v28_s%04u", 5150},
+                               {40, 19800, 38, "v32_s%04u", 5000},  {40, 19838, 1, "v32_s5014b", 0},
+                               {40, 19839, 1, "v32_s5010b", 0},  {40, 19850, 3, "v32_s%04u", 5050},
+                               {40, 19401, 1, "v46_s5001", 0}};
+  constexpr uint32_t kVoiceSize = 0x38;
+  size_t extra = 0;
+  for (const auto& range : kRanges) extra += range.count;
   uint8_t* o = Object(kVoices);
   if (!Readable(o + 0x38, sizeof(List))) return false;
   auto* list = reinterpret_cast<List*>(o + 0x38);
@@ -291,13 +302,13 @@ bool AddVoices() {
     const auto* e = enemies::Find(range.character);
     if (!e || !e->model) continue;
     if (!data) {
-      data = Alloc(size_t{n + 2 * kEach} * kVoiceSize);
+      data = Alloc((size_t{n} + extra) * kVoiceSize);
       if (!data) return false;
       memcpy(data, list->data, size_t{n} * kVoiceSize);
     }
-    for (uint16_t k = 0; k < kEach; ++k) {
-      char name[16];
-      snprintf(name, sizeof(name), range.name, k);
+    for (uint16_t k = 0; k < range.count; ++k) {
+      char name[24];
+      snprintf(name, sizeof(name), range.name, range.start + k);
       uint8_t* r = data + size_t{n++} * kVoiceSize;
       memcpy(r, base, kVoiceSize);
       Put<uint16_t>(r + 8, static_cast<uint16_t>(range.first + k));
@@ -342,15 +353,13 @@ bool AddWeapons(uint32_t object, int fr) {
   auto** index = reinterpret_cast<uint8_t**>(o + kItemIndex);
   uint8_t* records = Alloc(enemies::kEnemyCount * kItemSize);
   if (!records) return false;
-  bool ok = true;
   for (size_t i = 0; i < enemies::kEnemyCount; ++i) {
     const Enemy& e = enemies::kEnemies[i];
     const auto& w = e.weapon;
     if (index[w.id]) continue;
     const uint8_t* base = index[w.base];
     if (!Readable(base, kItemSize) || U16(base + 0x18) != w.base) {
-      Log("tables: weapon %u of %s could not be added", w.id, e.name);
-      ok = false;
+      Miss(e, "weapon");
       continue;
     }
     uint8_t* r = records + i * kItemSize;
@@ -365,7 +374,7 @@ bool AddWeapons(uint32_t object, int fr) {
     r[0x9C] = w.area;
     index[w.id] = r;
   }
-  return ok;
+  return true;
 }
 
 // Statistics are found by a key ("chr021p"), given for each character id by a second list.
@@ -409,6 +418,7 @@ bool AddStatus() {
 }
 
 bool Fill() {
+  memset(g_missing, 0, sizeof(g_missing));
   const int fr = *reinterpret_cast<uint16_t*>(addr::kLanguage) != 0;
   const auto same = [](uint8_t*) {};
   bool ok = Grow("names", kNames, 0x38, 0x50, 1, [](Growing& g, const Enemy& e) {
@@ -454,6 +464,8 @@ bool Fill() {
 }
 
 }  // namespace
+
+bool HasEnemy(uint16_t id) { return id < 64 && !g_missing[id]; }
 
 bool EnsureEnemies(bool filesRead) {
   static std::mutex s_mu;  // map starts and ticks may be on two threads
