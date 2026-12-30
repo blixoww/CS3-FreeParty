@@ -1,0 +1,10 @@
+﻿<dae_inf>
+<node_infomation>
+	<node_param name="mouth" attachPoint="NODE_EFFECT01" />	
+</node_infomation>
+<anim_infomation>
+	<Animation animName="fire" start="0" end="193" />	
+	<Animation animName="wait" start="300" end="420" loop="1"/>
+	 
+</anim_infomation>
+</dae_inf>

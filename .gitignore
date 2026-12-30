@@ -9,5 +9,3 @@ tools/llvm-mingw/
 *.pak
 *.pka
 *.dds
-images/
-/cs4/

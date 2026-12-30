@@ -1,0 +1,12 @@
+﻿<!-- daeノード情報ファイル -->
+<node_infomation>
+
+	<material_anim_set name="ef6o045_magic"    gameMateiralIDs="3" source="ef6o045_magic.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o045_magicdif"    gameMateiralIDs="3" source="ef6o045_magicdif.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o045_facedif"    gameMateiralIDs="4" source="ef6o045_facedif.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o045_facedif2"    gameMateiralIDs="4" source="ef6o045_facedif2.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o045_facedudv"    gameMateiralIDs="4" source="ef6o045_facedudv.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o045_magicparts"    gameMateiralIDs="6" source="ef6o045_magic.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o045_magicpartsdif"    gameMateiralIDs="6" source="ef6o045_magicdif.uvb" applyAni="UVANIME" />
+</node_infomation>
+

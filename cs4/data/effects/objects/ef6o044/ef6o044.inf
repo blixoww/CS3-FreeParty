@@ -1,0 +1,18 @@
+﻿<!-- daeノード情報ファイル -->
+<node_infomation>
+	<material_anim_set name="ef6o044_uv"         gameMateiralIDs="2" source="ef6o044_uv.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o044_dif01"      gameMateiralIDs="2" source="ef6o044_dif01.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o044_dudv"       gameMateiralIDs="2" source="ef6o044_dudv.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o044_walldif"    gameMateiralIDs="5" source="ef6o044_walldif.uvb" applyAni="UVANIME" />
+
+	<material_anim_set name="blackout_uv"        gameMateiralIDs="10" source="ef6o044_ent_uv.uvb" applyAni="UVANIME" />
+	<material_anim_set name="blackout_dudv"      gameMateiralIDs="10" source="ef6o044_ent_dudv.uvb" applyAni="UVANIME" />
+
+
+	<draw_order name="wall" 		value="0.0" />
+	<draw_order name="yuka" 	value="0.2" />
+	<draw_order name="glow01" 		value="0.4" />
+	<draw_order name="glow02" 		value="0.6" />
+
+</node_infomation>
+

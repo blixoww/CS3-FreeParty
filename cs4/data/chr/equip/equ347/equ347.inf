@@ -1,0 +1,20 @@
+<dae_inf>
+
+	<object_infomation>
+	</object_infomation>
+
+	<node_infomation>
+	</node_infomation>
+
+	<anim_infomation>
+		<Animation animName="equip"			start="0" end="0" />		<!--装備用(必須)-->
+		<Animation animName="CLOSE"			start="20" end="21" />		<!--閉じている-->
+		<Animation animName="OPEN"			start="10" end="11" />		<!--開いている-->
+		<Animation animName="OPEN_MOVE"		start="100" end="130"  />	<!--本を開く-->
+		<Animation animName="PAGE_MOVE"		start="150" end="170"  />	<!--ページをめくる-->
+		<Animation animName="CLOSE_MOVE"	start="200" end="220"  />	<!--本を閉じる-->
+
+			<!--最初に再生されるアニメ-->		
+
+	</anim_infomation>
+</dae_inf>

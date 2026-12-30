@@ -230,7 +230,7 @@ Même aspect que les membres partout : même place et même taille de tête, mê
   Ines, Ennea et Wallace. Le mod prend donc, s'il existe, `bin/x64/CS3FreeParty-images/<Nom>.png` (carré,
   fond transparent, cadré par `tools/make_images.py`) pour les images en pied, et pour toutes les images
   de Wallace. Sans ce fichier, il fait comme avant. Une image remplacée est reprise au
-  lancement suivant. La copie personnelle du mod y met les siennes sans remplacer celles qui y sont ; la désinstallation
+  lancement suivant. L'installateur compilé avec `images` y met les siennes sans remplacer celles qui y sont ; la désinstallation
   n'enlève que celles-là, si elles n'ont pas changé.
 - **Origine** : dessins de Falcom publiés sur les sites officiels japonais. Cold Steel IV
   (`falcom.co.jp/sen4`) : Rufus, Rutger, Shirley, McBurn, Arianrhod, Campanella. Cold Steel III (`falcom.co.jp/sen3`) : Osborne. Wallace n'y est pas : son dessin

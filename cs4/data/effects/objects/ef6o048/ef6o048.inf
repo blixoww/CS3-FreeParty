@@ -1,0 +1,6 @@
+﻿<!-- daeノード情報ファイル -->
+<node_infomation>
+  <material_anim_set name="Wind01"       gameMateiralIDs="1" source="ef6o048_00.uvb" applyani="UVANIME"/>
+  <material_anim_set name="Wind02"       gameMateiralIDs="2" source="ef6o048_01.uvb" applyani="UVANIME"/>
+
+</node_infomation>

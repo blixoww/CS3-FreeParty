@@ -1,0 +1,10 @@
+﻿<!-- daeノード情報ファイル -->
+<node_infomation>
+	<material_anim_set name="ef6o047_prominence01"        	gameMateiralIDs="2" source="ef6o047_00.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o047_sphire01"        	gameMateiralIDs="1" source="ef6o047_01.uvb" applyAni="UVANIME" />
+	<material_anim_set name="ef6o047_sphire02"        	gameMateiralIDs="1" source="ef6o047_dudv.uvb" applyAni="UVANIME" />
+
+	<draw_order name="sun" value="0.1" />
+	<draw_order name="prominence" value="0.2" />
+
+</node_infomation>

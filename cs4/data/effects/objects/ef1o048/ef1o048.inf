@@ -1,0 +1,22 @@
+<!-- daeノード情報ファイル -->
+<dae_inf>
+<anim_infomation>
+	<Animation  animName="anime" start="10" end="130" />
+</anim_infomation>
+<node_infomation>
+
+	<node_param name="Null_Sword1" attachPoint="NODE_SWORD1" />
+	<node_param name="Null_Sword2" attachPoint="NODE_SWORD2" />
+	<node_param name="Null_Sword3" attachPoint="NODE_SWORD3" />
+	<node_param name="Null_Sword4" attachPoint="NODE_SWORD4" />
+	<node_param name="Null_Sword5" attachPoint="NODE_SWORD5" />
+	<node_param name="Null_Sword6" attachPoint="NODE_SWORD6" />	
+	<node_param name="Null_Sword7" attachPoint="NODE_SWORD7" />
+
+	<material_anim_set name="tex"  gameMateiralIDs="1" source="ef1o048_coll_VerticalLight_tex.uvb" applyAni="@*"/>
+	<material_anim_set name="tex"  gameMateiralIDs="2" source="ef1o048_coll_flow_add_tex.uvb" applyAni="@*"/>
+	<material_anim_set name="dudv" gameMateiralIDs="2" source="ef1o048_coll_flow_add_dudv.uvb" applyAni="@*"/>
+	<material_anim_set name="tex"  gameMateiralIDs="3" source="ef1o048_coll_flow_mul_tex.uvb" applyAni="@*"/>
+	<material_anim_set name="dudv" gameMateiralIDs="3" source="ef1o048_coll_flow_mul_dudv.uvb" applyAni="@*"/>
+</node_infomation>
+</dae_inf>

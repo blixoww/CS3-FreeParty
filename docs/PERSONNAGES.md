@@ -103,7 +103,7 @@ Protection et bottes : celles de la première venue. À partir du niveau 53, ce 
 - **Caméra des S-crafts** : filmés dans le 4 par des trajectoires (`…_GS`, instruction `CE`) que le 3 ignore.
   `tools/cs4_camera.py` les relit et les refait avec la caméra du 3, plan par plan.
 - **Images** : dessins du 4. Il n'a qu'un buste d'Osborne ; la grande image de son menu est le dessin du site officiel du 3,
-  s'il est dans `bin/x64/CS3FreeParty-images` (la copie personnelle l'y met).
+  s'il est dans `bin/x64/CS3FreeParty-images` (l'installateur compilé avec `images` l'y met).
 - **Gestes prêtés** par des membres de CS3 : la plupart des gestes de terrain (course, saut, coffres, moto, cheval), victoire et
   fuite d'Osborne (Lechter, Aurelia, Jusis).
 - **Voix** : le 3 a déjà d'autres fichiers nommés `v28_s0…` et `v46_s0001`. Ceux du 4 sont donc ajoutés sous `_s5…`.
@@ -111,9 +111,7 @@ Protection et bottes : celles de la première venue. À partir du niveau 53, ce 
 ### Les fichiers de Cold Steel IV
 
 `python3 -I tools/cs4_pack.py` lit les deux jeux et ajoute à CS3 785 fichiers (375 Mo), sans en remplacer un seul du jeu :
-modèles, armes, animations, effets, 516 voix (anglais et japonais), portraits (aussi ceux de Siegfried, Victor, Duvalie, Ines et Ennea, et les bustes d'Arianrhod et Campanella)
-et cinq tenues. Il en garde une copie dans le dossier `cs4` du projet, et `build.sh` en fait `dist/CS3FreeParty-perso` :
-**l'installateur de ce dossier les pose sur n'importe quel PC, sans Cold Steel IV.**
+modèles, armes, animations, effets, 516 voix (anglais et japonais), portraits (aussi ceux de Siegfried, Victor, Duvalie, Ines et Ennea, et les bustes d'Arianrhod et Campanella) et cinq tenues. 
 
 - L'installateur vérifie que la copie est entière et la place libre, n'écrase aucun fichier qui n'est pas du mod, et la
   désinstallation les retire tous. `tools/cs4_pack.py retire` aussi.

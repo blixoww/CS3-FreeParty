@@ -1,0 +1,11 @@
+﻿<!-- daeノード情報ファイル -->
+<node_infomation>
+	<node_param name="effect_point01" attachPoint="NODE_EFFECT01" />	<!--剣のロケータ①	-->
+	<node_param name="effect_point02" attachPoint="NODE_EFFECT02" />	<!--剣のロケータ②	-->
+	<node_param name="effect_point03" attachPoint="NODE_EFFECT03" />	<!--剣のロケータ③	-->
+	<node_param name="effect_point04" attachPoint="NODE_EFFECT04" />	<!--剣のロケータ④	-->
+	<node_param name="effect_point05" attachPoint="NODE_EFFECT05" />	<!--剣のロケータ⑤	-->
+	<node_param name="effect_point06" attachPoint="NODE_EFFECT06" />	<!--剣のロケータ⑥	-->
+
+</node_infomation>
+

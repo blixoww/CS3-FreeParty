@@ -1,0 +1,112 @@
+﻿<!-- ====================================================================== -->
+<!-- daeノード情報ファイル ================================================ -->
+<!-- ====================================================================== -->
+<dae_inf>
+
+<!-- ====================================================================== -->
+<!-- オブジェクト情報 -->
+<!-- ====================================================================== -->
+	<object_infomation>
+
+	</object_infomation>
+
+<!-- ====================================================================== -->
+<!-- daeノード情報 -->
+<!-- ====================================================================== -->
+	<node_infomation>
+		<node_param name="head_point" attachPoint="NODE_HEAD" comment="頭" />
+		<node_param name="miken_point" attachPoint="NODE_MIKEN" comment="眉間（目線）"/>
+		<node_param name="center_point" attachPoint="NODE_CENTER" comment="キャラ中心"  />
+		<node_param name="back4_point" attachPoint="NODE_NECK" comment="フェイス用" />
+
+		<node_param name="R_arm_point" attachPoint="NODE_R_ARM" comment="右手" />
+		<node_param name="L_arm_point" attachPoint="NODE_L_ARM" comment="左手"/>
+		
+		<node_param name="R_hand_point" attachPoint="NODE_R_HAND" comment="追加右手2" />
+		<node_param name="L_hand_point" attachPoint="NODE_L_HAND" comment="追加左手2"/>
+
+
+		<node_param name="megane_point" attachPoint="MEGANE_POINT" comment="メガネアタッチ用" />
+
+
+		<node_param name="FH01"      springJoint="1"   springJointGravity="0.25" springJointDamper="0.75" springJointAngleLimit="80.0" springJointAngleLimitAxis="-80 0 0 " springJointStrength="0.1" springJointBlend="0.5"/>
+
+		<node_param name="Tai01"  springJoint="2"  springJointDamper="0.83" springJointAngleLimit="85.0" springJointAngleLimitAxis="-80 0 0 " springJointGravity="0.7" springJointBlend="1.0"/>
+		<node_param name="TailA00"  springJoint="2"  springJointDamper="0.83" springJointAngleLimit="85.0" springJointAngleLimitAxis="-80 0 0 " springJointGravity="0.7" springJointBlend="1.0"/>
+		<node_param name="TailB00"  springJoint="2"  springJointDamper="0.83" springJointAngleLimit="85.0" springJointAngleLimitAxis="-80 0 0 " springJointGravity="0.7" springJointBlend="1.0"/>
+
+		<!-- <node_param name="RightHimo01"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.4" springJointStrength="0.6" springJointBlend="0.5"/> -->
+		<node_param name="RightHimo02"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.4" springJointStrength="0.6" springJointBlend="0.5"/>
+		<node_param name="RightHimo03"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.4" springJointStrength="0.6" springJointBlend="0.5"/>
+
+		<!-- <node_param name="LeftHimo01"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.4" springJointStrength="0.6" springJointBlend="0.5"/> -->
+		<node_param name="LeftHimo02"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.4" springJointStrength="0.6" springJointBlend="0.5"/>
+		<node_param name="LeftHimo03"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.4" springJointStrength="0.6" springJointBlend="0.5"/>
+
+		<!-- <node_param name="LeftSB01"      springJoint="1"   springJointGravity="0.3" springJointDamper="0.25"   springJointStrength="0.3" springJointBlend="0.5"/> -->
+		<!-- <node_param name="RightSB01"      springJoint="1"   springJointGravity="0.3" springJointDamper="0.25"  springJointStrength="0.3" springJointBlend="0.5"/> -->
+		<!-- <node_param name="BS01"      	springJoint="1"   springJointGravity="0.3" springJointDamper="0.25"  springJointStrength="0.3" springJointBlend="0.5"/> -->
+
+		<node_param name="LeftSB02"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.1"  springJointStrength="0.8" springJointBlend="0.5"/>
+		<node_param name="RightSB02"      springJoint="1"   springJointGravity="0.2" springJointDamper="0.1" springJointStrength="0.8" springJointBlend="0.5"/>
+		<node_param name="BS02"      	springJoint="1"   springJointGravity="0.2" springJointDamper="0.1" springJointStrength="0.5" springJointBlend="0.5"/>
+
+		<node_param name="LeftSB03"      springJoint="1"   springJointGravity="0.1" springJointDamper="0.05"  springJointStrength="1.0" springJointBlend="0.5"/>
+		<node_param name="RightSB03"      springJoint="1"   springJointGravity="0.1" springJointDamper="0.05" springJointStrength="1.0" springJointBlend="0.5"/>
+		<node_param name="BS03"      	springJoint="1"   springJointGravity="0.1" springJointDamper="0.05" springJointStrength="1.0" springJointBlend="0.5"/>
+
+		
+		<!-- 足IK -->
+		<ik_joint goalName="LeftFoot" rootName="LeftUpLeg" />
+		<ik_param goalName="LeftFoot" jointName="LeftUpLeg" angleLimitMin="-100 -10 -10" angleLimitMax="100 10 10" comment="左モモ" />
+		<ik_param goalName="LeftFoot" jointName="LeftLeg" angleLimitMin="-5 -10 0" angleLimitMax="100 10 0" comment="左ヒザ" />
+
+		<ik_joint goalName="RightFoot" rootName="RightUpLeg" />
+		<ik_param goalName="RightFoot" jointName="RightUpLeg" angleLimitMin="-100 -10 -10" angleLimitMax="100 10 10" comment="右モモ" />
+		<ik_param goalName="RightFoot" jointName="RightLeg" angleLimitMin="-5 -10 0" angleLimitMax="100 10 0" comment="右ヒザ" />
+
+		<ik_joint goalName="LeftToe_Top" rootName="LeftFoot" />
+		<ik_param goalName="LeftToe_Top" jointName="LeftFoot" angleLimitMin="-45 0 0" angleLimitMax="30 0 0" comment="左足首" />		
+		<ik_param goalName="LeftToe_Top" jointName="LeftToe" angleLimitMin="0 0 0" angleLimitMax="0 0 0" comment="左足指" />
+		
+		<ik_joint goalName="RightToe_Top" rootName="RightFoot" />
+		<ik_param goalName="RightToe_Top" jointName="RightFoot" angleLimitMin="-45 0 0" angleLimitMax="30 0 0" comment="右足首" />		
+		<ik_param goalName="RightToe_Top" jointName="RightToe" angleLimitMin="0 0 0" angleLimitMax="0 0 0" comment="右足指" />
+		
+		<node_param name="BS01"			controlUniqueJoint="1"/>
+		<node_param name="BS02"			controlUniqueJoint="1"/>
+		<node_param name="BS03"			controlUniqueJoint="1"/>
+		<node_param name="FH00"			controlUniqueJoint="1"/>
+		<node_param name="LeftHimo01"			controlUniqueJoint="1"/>
+		<node_param name="LeftHimo02"			controlUniqueJoint="1"/>
+		<node_param name="LeftHimo03"			controlUniqueJoint="1"/>
+		<node_param name="LeftSB01"			controlUniqueJoint="1"/>
+		<node_param name="LeftSB02"			controlUniqueJoint="1"/>
+		<node_param name="LeftSB03"			controlUniqueJoint="1"/>
+		<node_param name="RightHimo01"			controlUniqueJoint="1"/>
+		<node_param name="RightHimo02"			controlUniqueJoint="1"/>
+		<node_param name="RightHimo03"			controlUniqueJoint="1"/>
+		<node_param name="RightSB01"			controlUniqueJoint="1"/>
+		<node_param name="RightSB02"			controlUniqueJoint="1"/>
+		<node_param name="RightSB03"			controlUniqueJoint="1"/>
+		<node_param name="Tai00"			controlUniqueJoint="1"/>
+		<node_param name="TailA00"			controlUniqueJoint="1"/>
+		<node_param name="TailB00"			controlUniqueJoint="1"/>
+
+
+	</node_infomation>
+
+<!-- ====================================================================== -->
+<!-- キャラクタ固有   ※ node_information後に処理したい                     -->
+<!-- ====================================================================== -->
+	<chr_infomation>
+		<chr_head_type type="HEAD_JOINT_Y" maxAngleUp="30" maxAngleDown="-20" maxAngleRight="-50" maxAngleLeft="50" />
+		
+		<foot_ik type="LEG" name="LeftFoot" forceAngle="-45 45 0" comment="脚" />
+		<foot_ik type="LEG" name="RightFoot" forceAngle="-45 -45 0" comment="脚" />	
+		<foot_ik type="FOOT" name="LeftToe_Top"  comment="足先" />
+		<foot_ik type="FOOT" name="RightToe_Top"  comment="足先" />		
+				
+	</chr_infomation>
+	
+</dae_inf>

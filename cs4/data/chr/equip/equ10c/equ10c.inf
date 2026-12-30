@@ -1,0 +1,43 @@
+﻿<!-- ====================================================================== -->
+<!-- daeノード情報ファイル ================================================ -->
+<!-- ====================================================================== -->
+<dae_inf>
+
+<!-- ====================================================================== -->
+<!-- オブジェクト情報 -->
+<!-- ====================================================================== -->
+	<object_infomation>
+
+	</object_infomation>
+
+<!-- ====================================================================== -->
+<!-- daeノード情報 -->
+<!-- ====================================================================== -->
+	<node_infomation>
+		<node_param name="effect_point01" attachPoint="NODE_EFFECT01" />
+		<node_param name="effect_point02" attachPoint="NODE_EFFECT02" />
+	</node_infomation>
+
+	<anim_infomation>
+		<Animation animName="equip" 			start="0"		end="0" />		<!--装備用(必須、展開状体)-->
+		<Animation animName="open" 				start="0"		end="0" />		<!--開き状態-->
+		<Animation animName="close_anime" 		start="1" 		end="5" />		<!--扇閉じるアニメ-->
+		<Animation animName="close"		 		start="5" 		end="5" />		<!--閉じ状態-->
+		<Animation animName="open_anime" 		start="6" 		end="11" />		<!--扇開くアニメ-->
+		<Animation animName="open_s" 			start="15" 		end="15" />		<!--微閉じ-->
+		<Animation animName="close_s"	 		start="20" 		end="20" />		<!--微開き-->
+		<Animation animName="btlwait_eq"		start="100" 	end="170" />	<!--戦闘待機用-->
+		<Animation animName="btlwalk_eq"		start="200" 	end="236" />	<!--戦闘歩行用-->
+		<Animation animName="btlattack_eq"		start="300" 	end="380" />	<!--通常攻撃用-->
+		<Animation animName="btlpowerupf_eq"	start="1100"	end="1130" />	<!-- パワーアップ構え用-->
+		<Animation animName="btlpowerup_eq"		start="1190"	end="1210" />	<!-- パワーアップ発動用-->
+		<Animation animName="btlarts_eq"		start="1470"	end="1500" />	<!--アーツ発動用-->
+		<Animation animName="btlartsb_eq"		start="1570"	end="1600" />	<!--アーツ戻り用-->
+		<Animation animName="disarm_eq"			start="1700"	end="1760" />	<!--武器しまい用-->
+		<Animation animName="btlwin_eq"			start="2130"	end="2240" />	<!--戦闘勝利用-->
+		<Animation animName="btlwina_eq"		start="2245"	end="2315" />	<!--戦闘勝利LP用-->
+
+		
+
+	</anim_infomation>
+</dae_inf>

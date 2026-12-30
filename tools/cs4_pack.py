@@ -350,7 +350,7 @@ def install():
         p = GAME3 + "/" + f; os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "wb") as g: g.write(d)
     print("pack installe : %d fichiers, %d Mo" % (len(out), sum(map(len, out.values())) >> 20))
-    copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cs4"))   # build.sh en fait la copie personnelle du mod
+    copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cs4"))   # pour l'installateur (lignes en commentaire de build.sh et build.bat)
 
 
 if __name__ == "__main__":

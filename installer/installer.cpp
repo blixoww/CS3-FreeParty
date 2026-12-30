@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -237,22 +238,72 @@ enum Result { kOk = 0, kFailed = 1, kAccessDenied = 2, kForeignDll = 3, kNoRoom 
 
 // ---------------------------------------------------------------- files of Cold Steel IV
 //
-// A private copy of the mod has them in a folder "cs4" beside the installer (tools/cs4_pack.py), laid out like the
-// game's: nothing of Cold Steel IV has to be on this computer. Every file is new to the game, and the list says which.
+// build.sh and build.bat can add the folders "cs4" (tools/cs4_pack.py) and "images" to the installer: a plain tar at the
+// end of the .exe. "cs4" is laid out like the game: every file is new to it, and the list says which.
 
 const wchar_t kCs4List[] = L"\\bin\\x64\\CS3FreeParty-cs4\\liste.txt";
 
-std::wstring Here() {
-  wchar_t self[MAX_PATH];
-  GetModuleFileNameW(nullptr, self, MAX_PATH);
-  std::wstring s = self;
-  return s.substr(0, s.find_last_of(L'\\'));
+struct Packed { ULONGLONG at, size; };
+struct Extras {
+  HANDLE file = INVALID_HANDLE_VALUE;
+  std::map<std::wstring, Packed> files;  // name with backslashes, as "cs4\\bin\\..."
+  bool cut = false;                      // this .exe was not copied whole
+};
+
+bool ReadAt(HANDLE file, ULONGLONG at, void* out, DWORD size) {
+  LARGE_INTEGER to;
+  to.QuadPart = static_cast<LONGLONG>(at);
+  DWORD got = 0;
+  return SetFilePointerEx(file, to, nullptr, FILE_BEGIN) && ReadFile(file, out, size, &got, nullptr) && got == size;
+}
+
+const Extras& Added() {
+  static const Extras all = [] {
+    Extras x;
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    x.file = CreateFileW(self, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    LARGE_INTEGER whole = {};
+    if (x.file == INVALID_HANDLE_VALUE || !GetFileSizeEx(x.file, &whole)) return x;
+    // The program ends with its last section.
+    const auto* base = reinterpret_cast<const BYTE*>(GetModuleHandleW(nullptr));
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+    ULONGLONG at = 0;
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i)
+      at = std::max<ULONGLONG>(at, static_cast<ULONGLONG>(section[i].PointerToRawData) + section[i].SizeOfRawData);
+    const ULONGLONG start = at, end = static_cast<ULONGLONG>(whole.QuadPart);
+    for (;;) {
+      char h[512];
+      const bool read = ReadAt(x.file, at, h, sizeof h);
+      if (at == start && (!read || memcmp(h + 257, "ustar", 5))) return x;  // nothing added
+      if (read && !h[0]) return x;                                          // end of the tar
+      const ULONGLONG size = read ? strtoull(std::string(h + 124, 12).c_str(), nullptr, 8) : 0;
+      if (!read || memcmp(h + 257, "ustar", 5) || size > end || at + 512 + size > end) {
+        x.cut = true;
+        return x;
+      }
+      std::string name(h, strnlen(h, 100)), folder(h + 345, strnlen(h + 345, 155));
+      if (!folder.empty()) name = folder + "/" + name;
+      std::replace(name.begin(), name.end(), '/', '\\');
+      if (h[156] == '0' || !h[156]) x.files[Utf8ToWide(name)] = {at + 512, size};
+      at += 512 + (size + 511) / 512 * 512;
+    }
+  }();
+  return all;
+}
+
+std::string ReadAdded(const std::wstring& name) {
+  const auto f = Added().files.find(name);
+  if (f == Added().files.end()) return {};
+  std::string s(static_cast<size_t>(f->second.size), 0);
+  return ReadAt(Added().file, f->second.at, &s[0], static_cast<DWORD>(s.size())) ? s : std::string();
 }
 
 // Only names inside the game's folder.
-std::vector<std::wstring> Cs4Files(const std::wstring& root) {
+std::vector<std::wstring> Cs4Files(const std::string& text) {
   std::vector<std::wstring> out;
-  std::istringstream list(ReadAll(root + kCs4List));
+  std::istringstream list(text);
   for (std::string line; std::getline(list, line);) {
     if (!line.empty() && line.back() == '\r') line.pop_back();
     std::wstring w = Utf8ToWide(line);
@@ -268,12 +319,25 @@ void MakeFolders(const std::wstring& root, const std::wstring& name) {
 }
 
 // Whole or not at all under its real name, even if the computer stops meanwhile.
-bool CopyWhole(const std::wstring& from, const std::wstring& to) {
+bool CopyAdded(const std::wstring& name, const std::wstring& to) {
+  const auto f = Added().files.find(name);
+  if (f == Added().files.end()) return false;
   const std::wstring tmp = to + L".tmp";
-  if (CopyFileW(from.c_str(), tmp.c_str(), FALSE) && SetFileAttributesW(tmp.c_str(), FILE_ATTRIBUTE_NORMAL) &&
-      MoveFileExW(tmp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING))
-    return true;
+  HANDLE out = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (out == INVALID_HANDLE_VALUE) return false;
+  static std::vector<char> part(1 << 20);
+  bool ok = true;
+  for (ULONGLONG done = 0; ok && done < f->second.size;) {
+    const DWORD n = static_cast<DWORD>(std::min<ULONGLONG>(part.size(), f->second.size - done));
+    DWORD put = 0;
+    ok = ReadAt(Added().file, f->second.at + done, part.data(), n) && WriteFile(out, part.data(), n, &put, nullptr) && put == n;
+    done += n;
+  }
+  ok = CloseHandle(out) && ok;
+  if (ok && MoveFileExW(tmp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+  const DWORD error = GetLastError();
   DeleteFileW(tmp.c_str());
+  SetLastError(error);
   return false;
 }
 
@@ -285,15 +349,16 @@ bool MadeByMod(const std::wstring& path) {
 }
 
 Result InstallCs4(const std::wstring& game) {
-  const std::wstring from = Here() + L"\\cs4";
-  const auto files = Cs4Files(from), old = Cs4Files(game);
-  if (files.empty()) return kOk;  // the public installer
+  const std::wstring from = L"cs4";
+  if (Added().cut) return kExtras;
+  const auto files = Cs4Files(ReadAdded(from + kCs4List)), old = Cs4Files(ReadAll(game + kCs4List));
+  if (files.empty()) return kOk;  // built without them
   const auto has = [](const std::vector<std::wstring>& v, const std::wstring& f) { return std::find(v.begin(), v.end(), f) != v.end(); };
   ULONGLONG size = 0;
   for (const auto& f : files) {
-    WIN32_FILE_ATTRIBUTE_DATA a;
-    if (!GetFileAttributesExW((from + L"\\" + f).c_str(), GetFileExInfoStandard, &a)) return kExtras;  // copy of the mod not complete
-    if (!FileExists(game + L"\\" + f)) size += (static_cast<ULONGLONG>(a.nFileSizeHigh) << 32) + a.nFileSizeLow;
+    const auto a = Added().files.find(from + L"\\" + f);
+    if (a == Added().files.end()) return kExtras;  // the folder was not complete
+    if (!FileExists(game + L"\\" + f)) size += a->second.size;
     else if (!has(old, f) && !MadeByMod(game + L"\\" + f)) return kExtras;  // a file that is not ours
   }
   ULARGE_INTEGER room = {};
@@ -302,29 +367,29 @@ Result InstallCs4(const std::wstring& game) {
     if (!has(files, f)) DeleteFileW((game + L"\\" + f).c_str());
   // The list first: the mod wants every file of it, and the uninstaller knows what to remove.
   MakeFolders(game, kCs4List + 1);
-  if (!CopyWhole(from + kCs4List, game + kCs4List)) return GetLastError() == ERROR_ACCESS_DENIED ? kAccessDenied : kExtras;
+  if (!CopyAdded(from + kCs4List, game + kCs4List)) return GetLastError() == ERROR_ACCESS_DENIED ? kAccessDenied : kExtras;
   for (const auto& f : files) {
     MakeFolders(game, f);
-    if (!CopyWhole(from + L"\\" + f, game + L"\\" + f)) return kExtras;
+    if (!CopyAdded(from + L"\\" + f, game + L"\\" + f)) return kExtras;
   }
   return kOk;
 }
 
-// The drawings beside the installer, for the menu portraits. `put`: copied, never over the player's own;
+// The drawings added to the installer, for the menu portraits. `put`: copied, never over the player's own;
 // else those still the same are removed.
 void Pictures(const std::wstring& game, bool put) {
-  const std::wstring from = Here() + L"\\images\\", to = Bin(game) + L"\\CS3FreeParty-images\\";
-  WIN32_FIND_DATAW fd;
-  HANDLE find = FindFirstFileW((from + L"*.png").c_str(), &fd);
-  if (find == INVALID_HANDLE_VALUE) return;
-  if (put) CreateDirectoryW(to.c_str(), nullptr);
-  do {
-    const std::wstring a = from + fd.cFileName, b = to + fd.cFileName;
-    if (put && !FileExists(b)) CopyWhole(a, b);
-    if (!put && FileExists(b) && ReadAll(a) == ReadAll(b)) DeleteFileW(b.c_str());
-  } while (FindNextFileW(find, &fd));
-  FindClose(find);
-  if (!put) RemoveDirectoryW(to.c_str());  // only if empty
+  const std::wstring from = L"images\\", to = Bin(game) + L"\\CS3FreeParty-images\\";
+  bool any = false;
+  for (const auto& f : Added().files) {
+    if (f.first.compare(0, from.size(), from)) continue;
+    const std::wstring name = f.first.substr(from.size()), b = to + name;
+    if (name.size() < 5 || name.compare(name.size() - 4, 4, L".png") || name.find(L'\\') != std::wstring::npos) continue;
+    if (put && !any) CreateDirectoryW(to.c_str(), nullptr);
+    any = true;
+    if (put && !FileExists(b)) CopyAdded(f.first, b);
+    if (!put && FileExists(b) && ReadAdded(f.first) == ReadAll(b)) DeleteFileW(b.c_str());
+  }
+  if (any && !put) RemoveDirectoryW(to.c_str());  // only if empty
 }
 
 Result DoInstall(const std::wstring& game) {
@@ -359,7 +424,7 @@ void RemoveMade(const std::wstring& dir, const wchar_t* names) {
 }
 
 void RemoveCs4(const std::wstring& game) {
-  for (const auto& f : Cs4Files(game)) DeleteFileW((game + L"\\" + f).c_str());
+  for (const auto& f : Cs4Files(ReadAll(game + kCs4List))) DeleteFileW((game + L"\\" + f).c_str());
   DeleteFileW((game + kCs4List).c_str());
   RemoveDirectoryW((Bin(game) + L"\\CS3FreeParty-cs4").c_str());
 }
@@ -472,10 +537,10 @@ void Explain(Result r) {
                 Title(), MB_ICONWARNING);
   else if (r == kExtras)
     MessageBoxW(g_wnd,
-                Tr(L"The mod is installed, but not Toval, Vita, Randy and Osborne: some files of the \"cs4\" folder\n"
-                   L"could not be copied. Copy the whole folder of the mod again, then try again.",
-                   L"Le mod est installé, mais sans Toval, Vita, Randy et Osborne : des fichiers du dossier « cs4 »\n"
-                   L"n'ont pas pu être copiés. Recopie le dossier entier du mod, puis réessaie."),
+                Tr(L"The mod is installed, but not Toval, Vita, Randy and Osborne: some of their files\n"
+                   L"could not be copied. Check that CS3FreeParty-Setup.exe was copied whole, then try again.",
+                   L"Le mod est installé, mais sans Toval, Vita, Randy et Osborne : certains de leurs fichiers\n"
+                   L"n'ont pas pu être copiés. Vérifie que CS3FreeParty-Setup.exe est entier, puis réessaie."),
                 Title(), MB_ICONWARNING);
   else if (r != kOk)
     MessageBoxW(g_wnd,
