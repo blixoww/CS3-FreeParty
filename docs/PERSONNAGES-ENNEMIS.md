@@ -25,6 +25,23 @@ La méthode et les quartz décrits ici valent aussi pour eux.
 Les S-crafts coûtent 100 CP au minimum. Écartés : les attaques
 combinées de Duvalie, Ines et Ennea, qui demandent la présence des autres.
 
+## Niveau, crafts et menu du jeu
+
+- **Niveau** : à sa première venue, un personnage reçoit celui de **Rean** (ou le meilleur de l'équipe si l'histoire
+  n'a pas encore préparé Rean), jamais moins que le sien. Ensuite il gagne son EXP comme les autres.
+  `RaiseLevel=0` dans `CS3FreeParty.ini` l'enlève.
+- **Résistance** : les statistiques copiées sur un membre sont relevées à chaque niveau (`MIGHT` dans
+  `tools/make_enemies.py`), selon la puissance du personnage dans l'histoire. Repères au niveau 56 : défense de 1020 à
+  1185 pour l'équipe d'une partie finie, 1050 à 1150 pour eux, 1170 pour McBurn, 1315 pour Ines, 1365 pour Arianrhod. À
+  partir du niveau 53, le kit contient les armures du dernier chapitre (420 et 520, 421 et 521 pour les femmes), et le
+  quartz maître apporté monte au niveau que ceux de l'histoire ont alors. Les boss ne changent pas : ils ont leur propre table.
+- **Crafts** : tous ceux de sa fiche. S'il en manque un (personnage venu avec une version plus ancienne du mod), il
+  est appris tout seul, sans attendre un niveau.
+- **Réserve** : ceux qui sont déjà venus une fois sont dans la « Reserve » des sous-menus (équipement, orbement,
+  statut…) et des boutiques, avec leur équipement, leurs quartz et leurs crafts. L'écran de l'équipe, lui, ne montre
+  que l'équipe. **25 visages au plus**, resserrés si l'écran est trop étroit : l'équipe, puis celle de l'histoire, puis les derniers que tu as joués.
+  L'équipe se change avec F8. `MenuEveryone=0` l'enlève.
+
 ## Quartz, ordres de bravoure et tenues
 
 Le quartz maître et les quartz suivent le style du personnage et sa puissance dans l'histoire. McBurn, comme
@@ -34,26 +51,30 @@ n'a aucun des sept quartz (versions d'avant), les reçoit une seule fois : la ma
 Les lui enlever n'en fait donc pas revenir d'autres.
 
 Le quartz maître secondaire arrive quand l'histoire a ouvert cet emplacement à Rean. Règles du jeu : seul son
-premier pouvoir agit, et un même quartz maître n'est le secondaire que d'une personne. S'il est déjà pris,
-le mod donne Obéron, Sophia, Deva ou Katze.
+premier pouvoir agit, et un même quartz maître n'est le secondaire que d'une personne. S'il est déjà pris, le mod en
+choisit un autre parmi les 28 du jeu (`SecondQuartzOrder`) : d'abord les protections, puis ceux qui vont au style du
+personnage, en commençant par ceux que le joueur possède. Un personnage ajouté par une version précédente et resté
+sans secondaire en reçoit un, une seule fois. Les CP sont pleins à l'arrivée, comme les PV et les EP.
 
 | Personnage | Quartz maître | Secondaire | Quartz | Ordre de bravoure | Tenue ajoutée |
 |---|---|---|---|---|---|
-| Siegfried | Obscurité | Thor | Attaque 3, Coup fatal 3, Action 3, Précision 3, Déplacement 3, Lueur nocturne, PV 3 | Destin d'azur (6 tours, 3 points) | - |
+| Siegfried | Obscurité | Thor | Attaque 3, Coup fatal 3, Action 3, Précision 3, Déplacement 3, Lueur nocturne, PV 3 | Destin d'azur (6 tours, 3 points) | Manteau de voyage * |
 | Victor | Obéron | Chevalier | Attaque 3, Coup fatal 3, Action 3, Précision 3, Défense 3, Rage, PV 3 | Avant-garde radieuse (8 tours, 4 points) | Tenue de voyage |
-| Rufus | Beowulf | Dunamis | Attaque 3, Mental 3, Action 3, Bouclier 3, Esquive 3, Force sainte SR, Briseur de voix II | Échec et mat (8 tours, 3 points) | - |
+| Rufus | Beowulf | Dunamis | Attaque 3, Mental 3, Action 3, Bouclier 3, Esquive 3, Force sainte SR, Briseur de voix II | Échec et mat (8 tours, 3 points) | Manteau blanc * |
 | Rutger | Minotaure | Regulus | Attaque 3, Destruction 3, Joyau de Rakan, Domination, PV 3, Entrave 3, Action 3 | Marche du Dieu de la guerre (8 tours, 4 points) | Tenue décontractée |
-| Shirley | Chevalier | Scorpio | Attaque 3, Coup fatal 3, Brûlure III, PV 3, Déplacement 3, Fortifiant, Action 2 | Festin sanglant (4 tours, 3 points) | - |
-| Duvalie | Sirius | Tempête | Esquive 3, Action 3, Déplacement 3, Attaque 2, Précision 2, Rage, Coup fatal 2 | Formation véloce (4 tours, 3 points) | - |
+| Shirley | Chevalier | Scorpio | Attaque 3, Coup fatal 3, Brûlure III, PV 3, Déplacement 3, Fortifiant, Action 2 | Festin sanglant (4 tours, 3 points) | Tenue habillée * |
+| Duvalie | Sirius | Tempête | Esquive 3, Action 3, Déplacement 3, Attaque 2, Précision 2, Rage, Coup fatal 2 | Formation véloce (4 tours, 3 points) | Tenue de ville * |
 | McBurn | Pandora | Beowulf | Joyau de Fenrir, Joyau d'Odin, Joyau de Vulcain, Joyau de Diabolos, Joyau d'Hadès, Cloche du bûcher, Joyau des cieux | Seigneur des Flammes (8 tours, 5 points) | Forme démoniaque |
 | Arianrhod | Gungnir | Minotaure | Joyau de Mars, Joyau d'Acala, Joyau septuple, Joyau de Zeus, Joyau de Skanda, Tourbillon solaire, Domination | Égide de la Sainte (10 tours, 5 points) | Heaume de la Dame de fer |
 | Ines | Aegis | Gardien | Défense 3, PV 3, Destruction 2, Attaque 2, Bouclier 2, L'Emblème R, Entrave 2 | Rempart d'acier (10 tours, 2 points) | - |
 | Ennea | Katze | Zéphyr | Précision 3, Mental 2, Attaque 2, Action 2, Lame pétrifi. II, Diminution PE 2, Chronotransmission R | Volée envoûtante (6 tours, 3 points) | - |
 | Wallace | Tempête | Skuld | Attaque 3, Coup fatal 2, Action 3, PV 3, Esquive 2, Destruction 2, Entrave 2 | Bourrasque noire (6 tours, 2 points) | Uniforme brûlé |
-| Campanella | Kaléido | Titania | Mental 3, PE 3, Invocation 3, Diminution PE 3, Esquive 3, Loup Albion R, Chronorupture SR | La Grande Illusion (4 tours, 3 points) | - |
+| Campanella | Kaléido | Titania | Mental 3, PE 3, Invocation 3, Diminution PE 3, Esquive 3, Loup Albion R, Chronorupture SR | La Grande Illusion (4 tours, 3 points) | Uniforme de contrôleur |
 
 Les ordres et les tenues arrivent tout seuls ; les tenues se mettent dans le menu Costumes du jeu. Ce sont des
-modèles que l'histoire utilise. Siegfried, Rufus, Shirley, Duvalie, Ines et Ennea n'en ont qu'un.
+modèles que l'histoire utilise. `*` : tenue de Cold Steel IV, donnée seulement si `tools/cs4_pack.py` a été lancé ;
+sans le pack, une sauvegarde où elle est portée montre la tenue normale. Ines et Ennea n'en ont pas.
+Écartés : les modèles de scène (serviette, maillot de bain, Arianrhod transpercée, l'uniforme vide de Campanella, la deuxième de Victor, identique à la normale).
 Duvalie et Wallace partagent le quartz maître de Kurt et de Gaius, donc aussi son niveau.
 
 ## Comment c'est fait
@@ -67,7 +88,7 @@ Duvalie et Wallace partagent le quartz maître de Kurt et de Gaius, donc aussi s
   `src/aniscript.cpp` les ajoute quand le jeu charge le script, pour l'ennemi joué seulement : le
   boss de l'histoire garde le sien.
 - **Portraits** : `src/portraits.cpp` les compose depuis les illustrations du jeu, sur le PC du joueur.
-  Ines, Ennea et Wallace n'ont qu'une vignette de 256 pixels : leurs grandes images sont floues.
+  Ines, Ennea et Wallace n'ont qu'une vignette de 256 pixels : sans image fournie, leurs grandes images sont floues.
 
 Si un script ou une table n'est pas comme prévu, les ennemis ne sont pas proposés à l'équipe et le
 journal dit pourquoi.
@@ -123,7 +144,8 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
 ## À vérifier en jeu
 
 - Ordres de bravoure : menu, effet affiché, nombre de tours.
-- Tenues : menu Costumes, retour à la tenue normale, sauvegarde.
+- Tenues : menu Costumes, retour à la tenue normale, sauvegarde ; les quatre de Cold Steel IV en combat (armes, tissus).
+- Réserve des sous-menus et des boutiques : visages, modèle, équipement, orbement ; écran de l'équipe sans eux.
 - Portraits de Cold Steel IV pour Siegfried, Duvalie, Ines et Ennea, si `tools/cs4_pack.py` a été lancé.
 - Orbement des personnages ajoutés : lignes visibles, sept quartz, deux quartz maîtres.
 
@@ -150,7 +172,9 @@ début de chaque chargement de carte (`0x1402C5D70`). Sans le mod, une telle sau
 - **Origine** : dessins de Falcom publiés sur les sites officiels japonais. Cold Steel IV
   (`falcom.co.jp/sen4`) : Rufus, Rutger, Shirley, McBurn, Arianrhod, Campanella, et Duvalie en tenue
   civile. Cold Steel III (`falcom.co.jp/sen3`) : Siegfried, Victor, Ines, Ennea, dont la citation imprimée
-  a été effacée (retouche visible à la hanche de Victor). Wallace n'y est pas.
+  a été effacée (retouche visible à la hanche de Victor). Wallace n'y est pas : son dessin
+  vient de Trails into Reverie, par une copie déjà détourée (Pinterest, falcom.wiki) de 356 x 748 pixels,
+  liseré blanc retiré, agrandie quatre fois avec Real-ESRGAN (`x4plus-anime`).
 - Ces dessins appartiennent à Falcom : le dossier `images/` n'est pas versionné ni mis dans l'installateur.
 
 ## Déplacement en combat, coups, objets (29/12/2026)

@@ -13,13 +13,16 @@ party of your choice at any point of the story. Same idea as
   Sharon, Claire, Lechter.
 - **12 enemies** (experimental): Siegfried, Victor, Rufus, Rutger, Shirley,
   Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, with their weapon, crafts,
-  brave order, fitting quartz and portraits. Five have one more outfit.
+  brave order, fitting quartz and portraits. Six have one more outfit, ten with
+  Cold Steel IV.
 - **Toval and Vita** (experimental), who never fight in the story. If you also own
-  Cold Steel IV, `tools/cs4_pack.py` (Python, Linux only for now) takes their models, fights and voices from your game. See [docs/PERSONNAGES.md](docs/PERSONNAGES.md) (in French).
+  Cold Steel IV, `tools/cs4_pack.py` (Python, Linux only for now) takes their models, fights and voices, and four enemy outfits, from your game. See [docs/PERSONNAGES.md](docs/PERSONNAGES.md) (in French).
 - **Presets**, and **priority** to the game (default) or to your formation when the story changes
   the party.
 - **Characters ready to fight**: one the story has not brought yet gets the party's level, and the
   equipment, quartz and crafts the story gives them when they join.
+- **Reserve**: those who came once stay in the reserve of the menus (equipment, orbment, status,
+  shops), even out of the party, to change their equipment and quartz.
 - **Scenes**: control goes to the character the story expects, then comes back.
 - **Safety**: **Repair** button, safe mode after a crash, `CS3FreeParty.log` log file. On an unknown
   version of the game, the mod turns itself off.

@@ -13,12 +13,15 @@ l'équipe de son choix à tout moment de l'histoire. Même principe que
   Tita, Tio, Sharon, Claire, Lechter.
 - **12 ennemis** (expérimental) : Siegfried, Victor, Rufus, Rutger, Shirley,
   Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, avec leur arme, leurs crafts, leur
-  ordre de bravoure, des quartz à leur mesure et leurs portraits. Cinq ont une tenue de plus.
+  ordre de bravoure, des quartz à leur mesure et leurs portraits. Six ont une tenue de plus, dix avec
+  Cold Steel IV.
 - **Toval et Vita** (expérimental), que l'histoire ne fait jamais combattre. Si tu as aussi Cold Steel IV,
-  `tools/cs4_pack.py` (Python, Linux seulement pour l'instant) reprend de ton jeu leurs modèles, combats et voix. Voir [docs/PERSONNAGES.md](docs/PERSONNAGES.md).
+  `tools/cs4_pack.py` (Python, Linux seulement pour l'instant) reprend de ton jeu leurs modèles, combats et voix, et quatre tenues d'ennemis. Voir [docs/PERSONNAGES.md](docs/PERSONNAGES.md).
 - **Presets**, et **priorité** au jeu (défaut) ou à ta formation quand l'histoire change l'équipe.
 - **Personnages prêts à se battre** : celui que l'histoire n'a pas encore amené reçoit le niveau de
   l'équipe, et l'équipement, les quartz et les crafts que l'histoire lui donne à son arrivée.
+- **Réserve** : ceux qui sont venus une fois restent dans la réserve des menus (équipement, orbement,
+  statut, boutiques), même hors de l'équipe, pour changer leur équipement et leurs quartz.
 - **Scènes** : le contrôle passe au personnage que l'histoire attend, puis revient.
 - **Sécurité** : bouton **Réparer**, mode sûr après un crash, journal `CS3FreeParty.log`. Sur une
   version du jeu inconnue, le mod se désactive.

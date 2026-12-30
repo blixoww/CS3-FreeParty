@@ -87,6 +87,17 @@ Registres d'un script (`0A`) : `[acteur+0xA50] + 0x34`, 32 fois u32 ; le jeu s'a
 modèle détruit attend ce verrou (`0x1400EB0BB`) si `[0x140A85430]` n'est pas nul. Le numéro fermé ayant pu
 être réattribué, l'attente peut ne jamais finir : le jeu se fige en quittant. Vu dans un processus bloqué. Le
 mod met `[0x140A85430]` à zéro au début de la fermeture, comme le jeu quand il change de carte (`0x1402C5E6F`).
+**Cela ne suffit pas toujours** (deux blocages le 30/12, « game closing » sans « clean exit ») : une autre attente reste à
+trouver. Quatre secondes plus tard, le mod note où est le fil principal (« still closing ») et termine le jeu.
+
+### Statistiques
+
+Fiche `status_p` en mémoire (G+0x20D9D8, 0x108 octets) : valeur puis gain par niveau (float), PV +0x38 et +0x3C, FOR +0x48,
+DEF +0x50, ATM +0x58, DFM +0x60 (0x1403104B0). Total = valeur + gain x niveau + équipement + orbement (0x14030FF60).
+Quartz maître : G+0x35BB50 + (id - 3200) x 0x20, niveau u8, EXP u32 +4 ; lu par 0x14033FA30, fixé par 0x140341A30.
+Marques du mod dans la sauvegarde : emplacements du personnage 47 (inutilisé), case 8 = quartz donnés, case 7 = second
+quartz maître et CP donnés, un bit par ennemi à partir de 28.
+Sauvegarde : statistiques en 0x49C, équipement en 0x349C, niveaux des quartz maîtres en 0x66E88.
 
 ### Appels de fonctions
 
@@ -141,6 +152,21 @@ personnage à `acteur + 0x7D8`. `tools/anim.py` relit et réécrit à l'identiqu
   307 critique, 308 esquive, 312 absorption magique, 313 renvoi, 314 coût en PE.
 - Ordres appris : G+0x356660 (0x40 au plus), ajoutés par `kLearnOrder` (0x1403370F0).
 
+### Menu du camp
+
+- Listes : 0x140226BD0 (liste, qui) ; qui = 1 actifs, 2 réserve, 4 autres de l'équipe, 8 drapeau `0x1`, 0x10 drapeau
+  `0x2000000`, 0x20 autres groupes (G+0x34E2E8, 6 listes).
+- **Écran de l'équipe** (0x140228960) : demande 0x27, 7 ou 0x27, 1, 2 et 0x24, rangés en +0x1C78 à +0x1CB8. 18 places
+  (tableaux +0xF20, +0x1CC8, +0x1D10 et pile de 0x1402322D0). L'échange (0x140240DB0) ne vérifie pas que les deux ids
+  sont dans l'équipe. Le mod n'y ajoute personne.
+- **Visages des sous-menus et boutiques** : 0x14044A360 (panneau, orbement ?, sans réserve ?, boutique ?) demande 1, 2, 4,
+  puis 8 ou 0x10 : cette dernière demande (retour en 0x14044A3F7) est leur « Reserve ». C'est là que le mod ajoute les
+  absents, sans toucher aux drapeaux, qui sont sauvés. Listes sans limite, 25 visages affichés (0x19), puis défilement.
+  Écart de 60 entre deux visages, écrit dans cinq instructions (0x14044A50D, 533, 56A, 595, 5AC). Bandeau centré sur 1920,
+  ou sur 1344 si `[F+0x5A720]+0x4C` vaut 2 : 25 visages y débordent. Le mod y met l'écart qui tient.
+- Le modèle 3D est créé à la demande (0x1402264A0), 48 places.
+- G+0x34E2D8 est la liste des cuisiniers possibles (`FC_SetCookCharFlag`), pas celle des personnages.
+
 ### Tenues et quartz
 
 - `t_attach` : G+0x20D9F0, liste +0x38, 0x28 octets {personnage u16, emplacement u32 +4 (5 = vêtements), objet
@@ -186,7 +212,8 @@ genre u16 +0x34 : 0 = bruitage, sinon voix}. Lecture par id : 0x140317770 ; chem
 ### Modèle et images de combat
 
 Modèle d'un acteur : 0x14025D7C0, d'abord `t_attach` (tenue), sinon la fiche du personnage. Le suffixe des `I_BTL*`
-(0x140153A10) est ce qui suit `C_CHR` dans le nom du modèle : un modèle `C_CHR04T` demande `I_BTLFC04T`.
+(0x140153A10) est ce qui suit `C_CHR` dans le nom du modèle : un modèle `C_CHR04T` demande `I_BTLFC04T`. Une tenue (`C_CHR028_C10`) garde les images de `028`, sauf
+`I_BTLSC`, qui peut porter le nom entier. Les ressorts de tissu (0x8A) d'un os absent sont ignorés : Musse et Rutger en ont.
 
 ## Images
 `assets.pka` : `u32 0x7FF7CF0D`, `u32 n`, paquets (nom[32], `u32 k`, k × {nom[64], empreinte[32]}),
