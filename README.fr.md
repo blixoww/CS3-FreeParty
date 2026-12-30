@@ -14,9 +14,7 @@ l'équipe de son choix à tout moment de l'histoire. Même principe que
 - **12 ennemis** (expérimental) : Siegfried, Victor, Rufus, Rutger, Shirley,
   Duvalie, McBurn, Arianrhod, Ines, Ennea, Wallace, Campanella, avec leur arme, leurs crafts, leur
   ordre de bravoure, des quartz à leur mesure et leurs portraits. Dix ont une tenue de plus.
-- **Toval, Vita, Randy et Osborne** (expérimental), que l'histoire ne fait jamais combattre à pied : leurs modèles, crafts,
-  S-crafts, effets et voix viennent de Cold Steel IV. La copie complète du mod (voir [Compiler](#compiler)) les contient.
-  Ils ne sont pas dans ce dépôt ; sans eux, il manque ces quatre personnages et quatre des tenues.
+- **Toval, Vita, Randy et Osborne** (expérimental), que l'histoire ne fait jamais combattre à pied.
 - **Presets**, et **priorité** au jeu (défaut) ou à ta formation quand l'histoire change l'équipe.
 - **Personnages prêts à se battre** : celui que l'histoire n'a pas encore amené reçoit le niveau de
   l'équipe, et l'équipement, les quartz et les crafts que l'histoire lui donne à son arrivée.
@@ -34,9 +32,8 @@ arrière-plan, 25 Mo de fichiers ajoutés dans `data/asset/D3D11`).
 
 ### Windows
 
-1. Lance `CS3FreeParty-Setup.exe` (avec la copie complète, garde tout le dossier ensemble). Si Windows
-   affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis **Exécuter quand
-   même** (le fichier n'est pas signé).
+1. Lance `CS3FreeParty-Setup.exe`. Si Windows affiche « Windows a protégé votre ordinateur », clique
+   sur **Informations complémentaires**, puis **Exécuter quand même** (le fichier n'est pas signé).
 2. Choisis **Français**, puis **Installer**. Si le jeu n'est pas trouvé, montre son dossier.
 3. Lance le jeu depuis Steam, charge une partie et appuie sur **F8**.
 
@@ -45,7 +42,7 @@ Aucune option de lancement n'est nécessaire sous Windows.
 ### Linux avec Steam et Proton
 
 1. Dans Steam, ouvre **Propriétés → Fichiers installés → Parcourir**. Extrais les deux fichiers de
-   `CS3FreeParty-Linux.zip`, ou tout le contenu de la copie complète, directement à côté du dossier `bin`.
+   `CS3FreeParty-Linux.zip` directement à côté du dossier `bin`.
 2. Dans **Propriétés → Général → Options de lancement**, colle cette ligne :
 
    ```bash
@@ -74,14 +71,12 @@ Le mod reconnaît `ed8_3_PC.exe` (anglais/français), md5 `be89036e8ec0a1317f224
 ## Compiler
 
 Décompresse [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (ucrt) dans
-`tools/llvm-mingw`, puis lance `build.sh` (Linux) ou `build.bat` (Windows). `build.sh` prépare aussi la copie complète,
-`dist/CS3FreeParty-perso`, quand le dossier `cs4` est là (voir [docs/PERSONNAGES.md](docs/PERSONNAGES.md)).
+`tools/llvm-mingw`, puis lance `build.sh` (Linux) ou `build.bat` (Windows).
 
 - `tests/tests.cpp` : règles, fiches, réglages, détournement de fonction (sans le jeu).
 - `tests/proton.sh` : script de lancement Linux.
 - `tests/check_exe.py` : compare les signatures et les kits aux fichiers du jeu.
 - `tests/check_scripts.py`, `tests/check_motion.py` : relisent les animations des ennemis écrites par `tests.exe <jeu> <dossier>`.
-- `tests/check_cs4.py` : relit ce que `tools/cs4_pack.py` tire de Cold Steel IV.
 - `tools/live.py` : lit le jeu lancé sous Linux, sans rien y écrire.
 - [docs/NOTES-RE.fr.md](docs/NOTES-RE.fr.md) : adresses et structures.
 

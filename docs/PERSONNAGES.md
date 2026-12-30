@@ -120,17 +120,8 @@ et cinq tenues. Il en garde une copie dans le dossier `cs4` du projet, et `build
 - Au lancement, le mod vérifie que tous les fichiers de `bin/x64/CS3FreeParty-cs4/liste.txt` sont là et que les scripts sont
   ceux attendus. Sinon ces quatre personnages n'apparaissent pas, et le journal dit pourquoi. **Avant d'enlever ces fichiers,
   les retirer de l'équipe et sauvegarder.**
-- Une version du mod qui change ces fiches demande de relancer l'outil, donc d'avoir Cold Steel IV ce jour-là.
-- **Ces fichiers viennent de Cold Steel IV : ne jamais les versionner ni les distribuer.**
 
 Modèles convertis par `tools/phyre.py`, scripts par `tools/cs4_script.py` ; `tests/check_cs4.py` relit le tout.
-
-### À vérifier en jeu
-
-- S-craft d'Osborne : il bloquait le jeu, un objet du 4 (`E_EFAO007`) n'avait pas été copié. Corrigé, à revoir en jeu.
-- Randy et Osborne : arme en main, attaque, chaque craft, S-craft (plans de caméra, inclinaison), voix, portraits, tenues,
-  victoire.
-- L'installateur de la copie personnelle sous un vrai Windows (essayé sous Wine).
 
 ## D. Cas particuliers
 
