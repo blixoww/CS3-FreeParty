@@ -23,6 +23,7 @@ constexpr uintptr_t kChangeLeader = 0x1402CE950;      // Field::ChangeLeader(u16
 // --- characters: level, stats --------------------------------------------------------------
 constexpr uintptr_t kSetLevel = 0x140329790;     // G, id, level, heal: raises only, sets the EXP
 constexpr uintptr_t kUpdateStats = 0x1402FE8E0;  // G, id: stats from level + equipment
+constexpr uintptr_t kHasSecondMode = 0x1403385F0;  // G, id: their weapon has another mode (Juna's gunbreakers)
 
 // --- inventory object (G + kOffInventory): what the story's scripts call when someone joins --
 constexpr uintptr_t kAddItem = 0x1403377A0;       // item, count, bag, sort, trophies, log
@@ -77,6 +78,7 @@ inline constexpr Signature kCode[] = {
     {kChangeLeader, "\x66\x39\x91\xA0\xA6\x05\x00\x75\x0A\x48\x83\xB9\x48\x9F\x03\x00\x00", 17},
     {kSetLevel, "\x66\x83\xFA\x30\x0F\x83\xE7\x00\x00\x00\x48\x89\x6C\x24\x18", 15},
     {kUpdateStats, "\x66\x83\xFA\x30\x0F\x83\x90\x01\x00\x00\x4C\x8B\xDC\x55", 14},
+    {kHasSecondMode, "\x48\x83\xEC\x28\x66\x83\xFA\x30\x73\x4A\x66\x83\x3D", 13},
     {kAddItem, "\x40\x55\x53\x56\x57\x41\x54\x41\x56\x41\x57\x48\x8D\xAC\x24", 15},
     {kEquip, "\x40\x53\x55\x56\x57\x41\x56\x41\x57\x48\x81\xEC\x58\x04\x00\x00", 16},
     {kSetQuartz, "\x40\x53\x55\x56\x57\x41\x54\x41\x55\x41\x56\x41\x57\x48\x81\xEC", 16},

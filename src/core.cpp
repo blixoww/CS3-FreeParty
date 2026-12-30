@@ -419,6 +419,7 @@ void Tick() {
   if (g_snap.inGame && g_enemyTables && !game::InBattle()) CompleteEnemies();
   menu::SetAway(g_snap.inGame && g_cfg.menuEveryone ? AwayCharacters() : game::Party());
   if (g_actorsPending && g_snap.inGame && !game::InBattle()) UpdateActors();
+  if (game::SkipModeLesson(cur)) Log("battle lesson on changing mode: nobody here can, marked as learned");
   hook::RepairEnemyActors();
   hook::FlyEnemies(g_savedLeader != 0xFFFF);
   hiteffect::Update();

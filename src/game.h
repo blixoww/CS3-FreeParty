@@ -54,6 +54,9 @@ void* FieldObject();
 std::vector<uint8_t*> FieldActors();
 
 bool InBattle();
+// The battle that teaches Juna's Gunner Mode keeps an enemy from dying until somebody changes mode. When nobody who
+// fights can, marks the lesson as learned, as the game does afterwards. True when it had to.
+bool SkipModeLesson(const Party& party);
 bool SyncAllowed();
 
 // A menu is showing 3D characters of its own (camp, formation, costumes): not the moment to create

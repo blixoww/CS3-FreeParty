@@ -48,6 +48,8 @@ constexpr uint32_t kFieldCamera = 0x39F50;    // actor next to it (camera target
 constexpr uint32_t kFieldLeaderId = 0x5A6A0;  // u16
 constexpr uint32_t kFieldEventKind = 0x5A6C8; // u16, kind of the running map event, 0xFFFF = none
 constexpr uint32_t kFieldBattle = 0x5A778;    // battle object: exists as long as the map does
+constexpr uint32_t kBattleNumber = 0x20;     // u32 in it: 15 for btl0015
+constexpr uint32_t kOffStoryFlags = 0x2A8A;  // in G: the story's flags, one bit each
 constexpr uint32_t kBattleState = 0xC;        // u32 in it: 0 = no battle, 1 to 11 = its phases
 // Screens showing 3D characters of their own. While one does, "me" in an animation script is the
 // screen's copy of the character, not the one on the map (0x1403C8590).

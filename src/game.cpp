@@ -206,6 +206,24 @@ bool InBattle() {
   return battle && Readable(battle + kBattleState, 4) && *reinterpret_cast<uint32_t*>(battle + kBattleState) != 0;
 }
 
+bool SkipModeLesson(const Party& party) {
+  if (!Ready() || !InBattle()) return false;
+  auto* battle = *reinterpret_cast<uint8_t**>(static_cast<uint8_t*>(FieldObject()) + kFieldBattle);
+  constexpr uint32_t kLesson = 15;                      // btl0015
+  constexpr uint32_t kSteps[] = {0x3BF, 0x3C0, 0x3C1};  // explained, mode changed, all said: the enemy can die
+  if (!Readable(battle + kBattleNumber, 4) || *reinterpret_cast<uint32_t*>(battle + kBattleNumber) != kLesson) return false;
+  const auto hasMode = reinterpret_cast<bool (*)(void*, uint16_t)>(addr::kHasSecondMode);
+  for (size_t i = 0; i < party.size() && i < 4; ++i)
+    if (hasMode(Obj(), party[i])) return false;
+  uint8_t* flags = Obj() + kOffStoryFlags;
+  bool changed = false;
+  for (const uint32_t f : kSteps) {
+    changed |= !(flags[f / 8] >> (f % 8) & 1);
+    flags[f / 8] |= static_cast<uint8_t>(1 << (f % 8));
+  }
+  return changed;
+}
+
 bool SyncAllowed() {
   return Ready() && !(*reinterpret_cast<uint32_t*>(Obj() + kOffMode) & 0x1000);
 }
