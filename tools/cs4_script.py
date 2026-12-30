@@ -8,7 +8,7 @@ from anim import Asm
 GAME4 = sen.GAME.replace("Cold Steel III", "Cold Steel IV")
 _SOUND = "vvvfvhhfffvsvvhhhhhhf"
 _FORMATS = {   # (instruction, sous-code ou None) : operandes dans le 4
-    (0x33, 0x00): "hhh", (0x33, 0x34): "b", (0x33, 0x37): "hhffffbb", (0x33, 0x38): "", (0x33, 0x3A): "hi",
+    (0x33, 0x00): "hhh", (0x33, 0x32): "", (0x33, 0x34): "b", (0x33, 0x37): "hhffffbb", (0x33, 0x38): "", (0x33, 0x3A): "hi",
     (0x33, 0x3E): "hhffffbb", (0x33, 0x3F): "h", (0x33, 0x41): "hhff", (0x33, 0x48): "hh", (0x33, 0x65): "h", (0x33, 0x66): "h",
     (0x3B, 0x00): _SOUND, (0x3B, 0x32): _SOUND, (0x46, 3): "hhhfb", (0x5E, 0): "hfhhhfhbfff", (0x5D, None): "hs" + "f" * 9 + "hh",
     # Camera animee des S-crafts du 4 (fichiers ..._GS) : charger, accrocher, jouer, arreter.
@@ -44,7 +44,7 @@ def translate(op, r):
     if op == 0xC0 and r[0] == 1: r[0] = 2
     if op == 0x33:
         s = r[0]
-        if s in (0x34, 0x32): return None   # eclaire les cibles d'un S-craft ; prepare la suite d'un S-craft que le joueur passe
+        if s in (0x34, 0x32): return None   # eclaire les cibles d'un S-craft ; 32, sans operande, precede l'appel de la fin du S-craft
         if s in _SUB33: r[0] = _SUB33[s]
         elif s not in _SAME33: raise ValueError("33/%02x" % s)
         if s == 0x48: r = r[:2]

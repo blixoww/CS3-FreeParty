@@ -77,6 +77,20 @@ for e in ENEMIES + [e for e in CS4 if os.path.exists(f'{sys.argv[1]}/{e.script}c
         given = attached('Init')
         for w in attached('AniAttachMainWeapon') if 'AniAttachMainWeapon' in first and e.name != 'McBurn' else ():   # he draws his sword for some crafts only
             if given.count(w) != 1: problem(e.script, 'weapon', *w, 'given', given.count(w), 'times by Init')
+        # Whatever opens an S-craft must close it: the shared ending puts everyone back where they stood.
+        def shares(name, seen_):
+            out = set()
+            for op, _, r in sen.decode(new, first[name], T[name][1])[0]:
+                if op not in (2, 4): continue
+                to = r[1].strip("'")
+                if r[0] == BTLCOM: out.add(to)
+                elif r[0] == OWN and to in first and to not in seen_: seen_.add(to); out |= shares(to, seen_)
+            return out
+        for name in first:
+            if name.startswith(sen.DATA) or 'SCraft' not in name: continue
+            try: used = shares(name, {name})
+            except (sen.Bad, ValueError): continue
+            if 'AniBtlSCraftBegin' in used and 'AniBtlSCraftFinish' not in used: problem(e.script, name, 'never ends its S-craft')
         # A shared function played with a clip they do not have shows a frozen character.
         for name, (a, z) in T.items():
             if name.startswith(sen.DATA): continue

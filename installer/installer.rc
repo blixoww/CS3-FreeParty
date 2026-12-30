@@ -7,8 +7,8 @@ IDR_MOD_DLL RCDATA "dist/xinput9_1_0.dll"
 IDR_MOD_INI RCDATA "CS3FreeParty.ini"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -18,8 +18,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "CS3 Free Party - Installation"
       VALUE "ProductName", "CS3 Free Party"
-      VALUE "FileVersion", "0.1.0"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "FileVersion", "1.0.1"
+      VALUE "ProductVersion", "1.0.1"
       VALUE "OriginalFilename", "CS3FreeParty-Setup.exe"
     END
   END
