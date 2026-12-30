@@ -97,7 +97,8 @@ Le nom anglais est entre parenthèses quand il n'est pas le même. Les « Quartz
 Protection et bottes : celles de la première venue. À partir du niveau 53, ce sont Blouson doré (Gold Jacket) et Cuir doré (Gold Leather), ou pour les femmes Toge argentée (Silver Robe) et Talons en argent (Silver Heel).
 
 - **Crafts et S-crafts** : ceux du 4 (gestes, effets, voix, zones). Quelques puissances, états et coûts sont ajustés : Osborne y
-  est un boss, Cri de guerre ne coûte plus de PV, Danse des lames passe de 120 à 130 sans son bonus de critique.
+  est un boss aux statistiques énormes, donc ses attaques sur toute la zone sont remontées ici et suivent sa force (Lame d'Atropos
+  100 → 200, Souveraineté du conquérant 120 → 240, Rugissement du lion noir 400, le plus fort du mod). Cri de guerre ne coûte plus de PV, Danse des lames passe de 120 à 130 sans son bonus de critique.
 - **Inventés pour le mod** : Secours du bracelier, Voile d'azur et l'ordre d'Osborne.
 - **Caméra des S-crafts** : filmés dans le 4 par des trajectoires (`…_GS`, instruction `CE`) que le 3 ignore.
   `tools/cs4_camera.py` les relit et les refait avec la caméra du 3, plan par plan.

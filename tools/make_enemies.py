@@ -293,22 +293,22 @@ CS4 = [
    order=O(ATTACK, 60, 8, 5, "Blood and Iron", "Fer et sang", "The Empire marches behind its Chancellor.", "L'Empire marche derrière son Chancelier.", [up(STR, 2, 3), up(DEF, 2, 3), (CP, 30, 0, 0)]),
    crafts=[
    C(2500, "AniBtlCraft00", "Obsidian Blaze", "Brasier d'obsidienne", 0x0C, 4, 7, [P(140), (BURN, 100, 2, 0)], 40, "A slash wreathed in black flames.", "Une taillade nimbée de flammes noires.", 150, 20),
-   C(2170, "AniBtlCraft01", "Atropos Blade", "Lame d'Atropos", 0x1F, 100, 100, [M(100), (DELAY, 100, 20, 0), up(SPD_DOWN, 3, 3)], 60, "A blade that cuts the thread of fate.", "Une lame qui tranche le fil du destin.", 50, 20),
+   C(2170, "AniBtlCraft01", "Atropos Blade", "Lame d'Atropos", 0x1F, 100, 100, [P(200), (DELAY, 100, 20, 0), up(SPD_DOWN, 3, 3)], 60, "A blade that cuts the thread of fate.", "Une lame qui tranche le fil du destin.", 50, 20),
    C(2103, "AniBtlCraft02", "Malevolent Massacre", "Massacre maléfique", 0x0F, 8, 7, [P(170), up(STR_DOWN, 3, 3), up(DEF_DOWN, 3, 3)], 60, "A storm of blows that leaves nobody standing.", "Un déluge de coups qui ne laisse personne debout.", 200, 25),
-   C(2170, "AniBtlCraft03", "Conqueror's Sovereignty", "Souveraineté du conquérant", 0x1F, 100, 100, [M(120), (VANISH, 30, 2, 0), (DELAY, 100, 30, 0)], 80, "His mere presence drives his enemies off the field.", "Sa seule présence chasse ses ennemis du champ de bataille.", 0, YES),
+   C(2170, "AniBtlCraft03", "Conqueror's Sovereignty", "Souveraineté du conquérant", 0x1F, 100, 100, [P(240), (VANISH, 30, 2, 0), (DELAY, 100, 30, 0)], 80, "His mere presence drives his enemies off the field.", "Sa seule présence chasse ses ennemis du champ de bataille.", 0, YES),
    C(2902, "AniBtlTensionMax", "Demonic Howl", "Hurlement démoniaque", 0x0B, 0, 1, [(CP, 100, 0, 0), (HP, 10, 0, 0), up(STR, 4)], 0, "The howl of the Ebon King rises from within.", "Le hurlement du roi d'ébène monte du plus profond."),
-   C(2170, "AniBtlSCraft00", "Black Lion's Roar", "Rugissement du lion noir", 0x1F, 100, 100, [P(320), (NIGHTMARE, 50, 2, 0), up(DEF_DOWN, 3, 3)], 100, "The lion's fangs close on every enemy.", "Les crocs du lion se referment sur tous les ennemis.", 0, 0, 40, True)]),
+   C(2170, "AniBtlSCraft00", "Black Lion's Roar", "Rugissement du lion noir", 0x1F, 100, 100, [P(400), (NIGHTMARE, 50, 2, 0), up(DEF_DOWN, 3, 3)], 100, "The lion's fangs close on every enemy.", "Les crocs du lion se referment sur tous les ennemis.", 0, 0, 40, True)]),
 ]
 for e in CS4: e.battle_effects = e.effects; e.hit.speed_battle = e.hit.speed = 1.3 if e.fan else 1.5
 
 # --- textes des crafts, dans la presentation du jeu -----------------------------------------
-RANK = [(180, "S+"), (170, "S"), (160, "A+"), (150, "A"), (140, "B+"), (130, "B"), (120, "C+"), (110, "C"), (100, "D")]
+RANK = [(240, "SS+"), (200, "SS"), (180, "S+"), (170, "S"), (160, "A+"), (150, "A"), (140, "B+"), (130, "B"), (120, "C+"), (110, "C"), (100, "D")]
 BREAK = [(400, "SS"), (350, "S+"), (300, "S"), (250, "A+"), (200, "A"), (150, "B+"), (100, "B"), (75, "C+"), (50, "C"), (0, "D")]
 AIL = {11: ("Seal", "Paralysie"), 12: ("Mute", "Silence"), 13: ("Blind", "Aveuglement"), 14: ("Sleep", "Sommeil"), 15: ("Burn", "Brûlure"),
        16: ("Freeze", "Gerçure"), 17: ("Petrify", "Pétrification"), 18: ("Faint", "Évanouissement"), 19: ("Confuse", "Confusion"),
        20: ("Deathblow", "Mort instantanée"), 21: ("Nightmare", "Cauchemar"), 26: ("Balance Down", "Déséquilibre"), 29: ("Vanish", "Disparition")}   # noms de l'exe
 ST = {0: ("STR", "PUI"), 1: ("DEF", "DÉF"), 2: ("ATS", "PSA"), 3: ("ADF", "DFA"), 4: ("SPD", "VIT"), 5: ("MOV", "DPL")}
-def rank(p, s): return ({320: "4S+", 300: "4S", 275: "SSS+", 250: "SSS"} if s else {}).get(p) or next(n for v, n in RANK if p >= v)
+def rank(p, s): return ({400: "5S+", 320: "4S+", 300: "4S", 275: "SSS+", 250: "SSS"} if s else {}).get(p) or next(n for v, n in RANK if p >= v)
 def describe(c, l):
     fr = l == 1; hl = lambda t: "#11C%s#0C" % t; size = "ZERO SMALL"
     a = c.area; zone = "S" if a <= 4 else "M" if a <= 6 else "L" if a <= 8 else "LL"
