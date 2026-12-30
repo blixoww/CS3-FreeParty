@@ -28,12 +28,23 @@ constexpr uintptr_t kUpdateStats = 0x1402FE8E0;  // G, id: stats from level + eq
 constexpr uintptr_t kAddItem = 0x1403377A0;       // item, count, bag, sort, trophies, log
 constexpr uintptr_t kEquip = 0x140340D10;         // id, item, slot (0xFF = the item's own)
 constexpr uintptr_t kSetQuartz = 0x140340F20;     // id, item, slot
+constexpr uintptr_t kMasterLevel = 0x14033FA30;   // master quartz -> its level, 1 to 7
+constexpr uintptr_t kSetMasterLevel = 0x140341A30;  // master quartz, level, 1 = its EXP too
 constexpr uintptr_t kSetSlotLevel = 0x140341C00;  // id, slot, level
 constexpr uintptr_t kSlotOrder = 0x140341C40;     // id, u16 slots[9], null, null
 constexpr uintptr_t kLearnByLevel = 0x140337480;  // id, level, null
 constexpr uintptr_t kLearnCraft = 0x140337410;    // id, craft, 0
 constexpr uintptr_t kLearnOrder = 0x1403370F0;    // id, brave order
 constexpr uintptr_t kSetSCraft = 0x140340C00;     // id, S-craft used by S-Break
+
+// --- sub-menus: people who are not in the party (menu.cpp) - ----------------------------------
+constexpr uintptr_t kCampList = 0x140226BD0;     // list, who: fills a list of the menu (hooked)
+constexpr uintptr_t kListAppend = 0x140139750;   // list of u16, u16*
+// Return address of kCampList where the faces of the sub-menus and shops (equipment, orbment, status...)
+// ask for their "Reserve": those the story made available outside the party.
+constexpr uintptr_t kFacesReserve = 0x14044A3F7;
+// The rest of the same function places the faces, 60 apart: that number is in five of its instructions.
+constexpr uintptr_t kFacesWidth = 0x14044A509;
 
 // --- animation scripts and memory (playable enemies) ---------------------------------------
 constexpr uintptr_t kLanguage = 0x1416C0D74;          // u16: 0 = English files, else French
@@ -69,6 +80,9 @@ inline constexpr Signature kCode[] = {
     {kEquip, "\x40\x53\x55\x56\x57\x41\x56\x41\x57\x48\x81\xEC\x58\x04\x00\x00", 16},
     {kSetQuartz, "\x40\x53\x55\x56\x57\x41\x54\x41\x55\x41\x56\x41\x57\x48\x81\xEC", 16},
     {kStartMap, "\x48\x8B\xC4\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xA8\x28\xFB\xFF\xFF", 19},
+    {kMasterLevel, "\x8D\x82\x58\xF3\xFF\xFF\x83\xF8\x09\x77\x15\x48\x98\x48\x05\x50", 16},
+    {kSetMasterLevel, "\x48\x89\x5C\x24\x08\x48\x89\x74\x24\x10\x57\x48\x83\xEC\x20\x8D", 16},
+    {kFacesWidth, "\x44\x6B\x45\x0F\x3C\x44\x03\xC2\x44\x89\x87\xE4\x02\x00\x00\x41", 16},
     {kCloseGame, "\x48\x89\x5C\x24\x20\x57\x48\x83\xEC\x20\x80\xB9\x84\x05\x00\x00\x00", 17},
     {kChatter, "\x48\x8B\xC4\x48\x89\x48\x08\x57\x41\x54\x41\x55\x41\x56\x41\x57", 16},
     {kSetSlotLevel, "\x66\x83\xFA\x30\x73\x34\x66\x41\x83\xF8\x09\x73\x2D", 13},
@@ -83,6 +97,9 @@ inline constexpr Signature kCode[] = {
     {kLoadTexture, "\x40\x53\x55\x56\x57\x41\x54\x41\x56\x41\x57\x48\x81\xEC\x60\x04", 16},
     {kAlloc, "\xE9\xCB\x53\x10\x00\xCC\xCC\xCC", 8},
     {kFree, "\xE9\x2B\x53\x10\x00\xCC\xCC\xCC", 8},
+    {kCampList, "\x40\x53\x55\x41\x54\x41\x56\x41\x57\x48\x83\xEC\x30\x45\x33\xE4", 16},
+    {kListAppend, "\x48\x89\x5C\x24\x10\x48\x89\x74\x24\x18\x41\x56\x48\x83\xEC\x30", 16},
+    {kFacesReserve, "\x41\x8B\xDF\x44\x39\x7D\x0F\x76", 8},
     {kDebugPrintf, "\x48\x89\x54\x24\x10\x4C\x89\x44\x24\x18\x4C\x89\x4C\x24\x20\x53\x57", 17},
 };
 

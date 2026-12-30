@@ -25,6 +25,27 @@ bool Consistent(const Party& party, const Party& reserve);
 // Same members, in any order.
 bool SameSet(Party a, Party b);
 
+// Who the sub-menus show besides `shown`: the first ones of `away`, nobody twice. The game draws 25 faces
+// at once and would have to scroll for one more.
+constexpr size_t kMenuRoom = 25;
+Party MenuExtras(const Party& away, const Party& shown);
+
+// Space between two of these faces: the game's 60, less when `fighting` + `reserve` + `others` would be wider
+// than `room`. The first group is never narrower than 160, the others than 116, with 30 between them (0x14044A509).
+constexpr int kFaceSpace = 60;
+int FaceSpace(size_t fighting, size_t reserve, size_t others, int room);
+int FacesWidth(size_t fighting, size_t reserve, size_t others, int space);
+
+// Level a master quartz must have when somebody of this level brings it.
+int MasterQuartzLevel(int level);
+
+// Second master quartz to try for somebody, the one of their sheet first: then protection from ailments, from
+// death, from magic, then what suits their attacks. All 28, since each is lent to one person only.
+std::vector<uint16_t> SecondQuartzOrder(uint16_t sheet);
+
+// `ids` put in front of `recent`, nobody twice.
+Party MostRecent(const Party& ids, const Party& recent);
+
 // Map event started by the script instruction 0x20: should the story's leader play it? Counted over
 // all the game's scripts: kind 0 is the scenes (EV_, QS_, SB_ functions), 10 and 11 the dialogues; 1 to
 // 9 are the player's own actions on the field (4: jumping, changing outfit) and 20-21 the use of an

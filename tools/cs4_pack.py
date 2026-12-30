@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Toval et Vita comme dans Cold Steel IV : lit VOTRE exemplaire du 4 et prepare, pour le 3, leurs modeles, leurs gestes de
-combat, leurs crafts, leurs effets, leurs voix, et les portraits de plusieurs ennemis.
+combat, leurs crafts, leurs effets, leurs voix, les portraits de plusieurs ennemis et des tenues pour quatre d'entre eux.
   python3 -I cs4_pack.py                 installe le pack dans le jeu
   python3 -I cs4_pack.py retire          l'enleve
   python3 -I cs4_pack.py scripts DOSSIER ecrit seulement les scripts d'animation (pour les tests)
@@ -19,6 +19,8 @@ NEW = {"chr045": "chr04v", "chr046": "chr04t", "equ101": "equ10v"}
 PEOPLE = {"chr045": dict(voices=(17400, "v18_s%04d"), equip="equ101"), "chr046": dict(voices=(17100, "v35_s%04d"), equip=None)}
 # Portraits : numero de modele -> id que le mod donne au personnage.
 FACES = {"028": 28, "035": 33, "037": 36, "039": 37, "045": 43, "046": 42}
+# Tenues que seul le 4 a : un modele de plus pour un personnage qui garde ses gestes du 3 (memes os, sauf des pans de tissu).
+OUTFITS = ("C_CHR022_C01", "C_CHR028_C10", "C_CHR031_C00", "C_CHR035_C00")
 # Shaders que le 3 n'a pas -> le plus proche qu'il a (meme squelette, meme transparence ; perd surtout du brouillard).
 SHADERS = {
     "0E0A2AA1E9ED299FA4EA09DF00AEB55B": "B86FEACEF64A3AD75D412B1F8BF1885F",
@@ -224,6 +226,7 @@ def build(say=print):
     """{chemin dans le jeu : contenu} de tout le pack."""
     for g in (GAME3, GAME4):
         if not os.path.exists(g + "/data/asset/D3D11/assets.pka"): raise SystemExit("jeu introuvable : " + g)
+    known = set(listed())   # un pack deja installe ne compte pas pour des fichiers du jeu
     s = Source(); out = {}; models = {}; effects = set(); images = set(); asset = "data/asset/D3D11/%s.pkg"
     # Scripts, et les clips qu'ils demandent.
     for name in PEOPLE:
@@ -232,11 +235,12 @@ def build(say=print):
         models["C_" + name.upper(), renamed(("C_" + name.upper()).encode()).decode()] = None
     d, packs = summoned(); models.update(packs); models["C_CHR971", "C_CHR971"] = None
     for lang in os.listdir(GAME3 + "/data/scripts/ani"): out["data/scripts/ani/%s/chr971.dat" % lang] = d
+    models.update({(m, m): None for m in OUTFITS})
     models["C_EQU101", "C_EQU10V"] = models["C_EQU175", "C_EQU175"] = None
     say("scripts : %d effets demandes" % len(effects))
     # Effets que le 3 n'a pas, avec leurs images et leurs objets.
     for f in sorted(effects):
-        if os.path.exists("%s/data/effects/%s" % (GAME3, f)): continue
+        if "data/effects/" + f not in known and os.path.exists("%s/data/effects/%s" % (GAME3, f)): continue
         t, _, _, d, _ = cs4_formats.effect(open("%s/data/effects/%s" % (GAME4, f), "rb").read()); out["data/effects/" + f] = d
         objects = {x.decode() for x in re.findall(rb"E_EF\d\w+", d)}   # l'en-tete ne les annonce pas
         images |= {x for x in t if x + ".pkg" not in s.a3.pk}; models.update({(x, x): None for x in objects if x + ".pkg" not in s.a3.pk})
@@ -265,6 +269,7 @@ def build(say=print):
         numbers = [model, *(z[3:].upper() for a, z in NEW.items() if a == "chr" + model)]
         for old, new in (("I_ST_C" + model, "I_CHR_%03d" % i), ("I_FC_C" + model, "I_CHR_F_%03d" % i), *(("I_BTL%s%s" % (k, model), "I_BTL%s%s" % (k, n)) for k in ("FC", "LFC", "CHC", "CBC", "CEC") for n in numbers)):
             if old + ".pkg" in s.a4.pk and new + ".pkg" not in s.a3.pk: out[asset % new] = s.picture(old, new, MARK)
+    for m in OUTFITS: out[asset % ("I_BTLSC" + m[5:])] = s.picture("I_BTLSC" + m[5:], "I_BTLSC" + m[5:], MARK)   # la seule qui porte la tenue
     return out
 
 

@@ -327,7 +327,7 @@ bool AddModels() {
       Put<uint16_t>(r, e.id);
       const uint32_t v[5] = {5, usual ? kNoItem : e.outfits[k].id, 0, usual ? 1u : 0u, 0};
       memcpy(r + 4, v, sizeof(v));
-      Put<uint64_t>(r + 0x18, Text(usual ? model.c_str() : e.outfits[k].model));
+      Put<uint64_t>(r + 0x18, Text(usual || !enemies::Available(e.outfits[k]) ? model.c_str() : e.outfits[k].model));
       Put<uint64_t>(r + 0x20, Text("null"));
     }
     return true;
@@ -392,6 +392,12 @@ bool AddStatus() {
     Put<uint64_t>(r + 8, Text(ModelOf(e).c_str()));
     Put<uint64_t>(r + 0x10, Text(e.script));
     r[0x9C] = e.female;            // who may wear men's and women's clothes
+    static const size_t kGrowth[5] = {0x3C, 0x4C, 0x54, 0x5C, 0x64};  // floats, times the level (0x1403104B0)
+    for (size_t i = 0; i < 5; ++i) {
+      float perLevel;
+      memcpy(&perLevel, r + kGrowth[i], 4);
+      Put<float>(r + kGrowth[i], perLevel + e.growth[i]);
+    }
     Put<uint64_t>(r + 0xA0, Text(e.name));
     Borrow(r, {0xA8});
     return true;

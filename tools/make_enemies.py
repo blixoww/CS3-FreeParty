@@ -6,6 +6,7 @@ d'animation. Il lit les fichiers du jeu installe (noms de clips, voix), mais n'e
 import os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs4_pack, pka, sen
+from cs4_pack import OUTFITS
 from anim import ME, TARGET
 from enemy_anim import BATTLE, FIELD, LEVEL, RIDE, STORY, WIN, Hit, Spell, build
 
@@ -34,6 +35,13 @@ class E:
     arts = False; own_init = False; story = False; spells = (); blows = (); extra = (); outfits = (); battle_effects = None; model = None; fan = False
     def __init__(s, id, name, script, **k): s.id, s.name, s.script = id, name, script; s.__dict__.update(k); s.num = script[3:]
 
+# Ce que le mod ajoute au niveau 60 aux statistiques copiees : PV, FOR, DEF, ATM, DFM. Mesure sur les sauvegardes
+# d'une partie finie : sans cela, ils restent 20 a 40 % sous la defense des membres de l'histoire au dernier chapitre.
+MIGHT = {28: (2400, 240, 210, 60, 210), 29: (1800, 240, 240, 60, 210), 30: (2700, 300, 270, 240, 270), 31: (1200, 210, 210, 60, 210),
+         32: (1200, 240, 210, 60, 210), 33: (1800, 240, 210, 60, 210), 34: (5400, 420, 300, 420, 330), 35: (3000, 420, 330, 180, 360),
+         36: (1800, 180, 270, 60, 150), 37: (2700, 240, 210, 180, 270), 38: (600, 210, 210, 0, 150), 39: (3000, 150, 300, 300, 300),
+         42: (2400, 180, 150, 120, 150), 43: (3000, 90, 210, 270, 240)}
+
 ARM = "R_arm_point:NODE_EFFECT01"
 def eff(i, flags=3, bone="", p=(0.0, 0.0, 0.0), r=(0.0, 0.0, 0.0), size=1.0): return (i, flags, bone, *p, *r, size)
 def fx(n, name): return (n, "battle/%s.eff" % name)
@@ -46,6 +54,7 @@ ENEMIES = [
    hit=Hit(566, 931, eff(130, 0x200000C, "L_arm_point:NODE_EFFECT02"), shot=True),
    weapon=(1390, 575, 0x0A, 5.0, 1, "Azure Twins", "Jumeaux d'azur", "Twin orbal guns carried by Siegfried of the Gnomes.", "Deux pistolets orbaux, armes de Siegfried des Gnomes."),
    female=0, kit=(418, 518, 3213, 3220), quartz=(3437, 3438, 3520, 3559, 3482, 3512, 3390),
+   outfits=[("C_CHR028_C10", "Traveler's Coat", "Manteau de voyage", "A long coat, and no mask any more.", "Un long manteau, et plus de masque.")],
    order=O(CRITICAL, 50, 6, 3, "Azure Fate", "Destin d'azur", "Every shot finds its mark.", "Chaque balle trouve sa cible.", [up(STR, 2, 2), up(SPD, 2, 2), (CP, 20, 0, 0)]),
    crafts=[
    C(2500, "AniBtlCraft00", "Quick Burst", "Explosion rapide", 0x0C, 4, 7, [P(110), up(SPD_DOWN, 3, 1)], 30, "Riddles an area with a rapid burst of gunfire.", "Crible une zone d'une rafale de balles.", 150, 10),
@@ -69,6 +78,7 @@ ENEMIES = [
    effects=[fx(130, "atk022_0")], hit=Hit(999, 999, eff(130, 12, "", (0.0, 1.25, 0.9), (7.0, 0.0, -2.0), 0.9)),
    weapon=(1470, 585, 0x0C, 1.0, 3, "Isnard", "Ishnad", "The holy sword of the Albarea family.", "L'épée sacrée de la famille Albarea."),
    female=0, kit=(413, 513, 3221, 3217), quartz=(3437, 3599, 3520, 3391, 3481, 3596, 3587),
+   outfits=[("C_CHR022_C01", "White Coat", "Manteau blanc", "What he wears once his plans are revealed.", "Sa tenue une fois ses plans dévoilés.")],
    order=O(GUARD, 30, 8, 3, "Checkmate", "Échec et mat", "Every enemy move is foreseen.", "Chaque coup de l'ennemi est prévu.", [up(STR, 2, 2), up(ATS, 2, 2), (EP, 20, 0, 0)]),
    crafts=[
    C(2500, "AniBtlCraft00", "Soul Slicer", "Trancheur d'âme", 0x0C, 2, 4, [P(130), (SEAL, 100, 3, 0), up(STR_DOWN)], 40, "A slash that breaks the will to fight.", "Une taillade qui brise l'envie de combattre.", 100, 10),
@@ -94,6 +104,7 @@ ENEMIES = [
    hit=Hit(667, 767, eff(130, 12), clip="BTL_ATTACKa", start=8.5, speed=1.5),   # ATTACKb n'est que la prise d'elan
    weapon=(1280, 590, 0x0C, 1.0, 3, "Testa Rossa", "Testa-Rossa", "A monstrous chainsaw rifle with a taste for blood.", "Un fusil-tronçonneuse monstrueux, assoiffé de sang."),
    female=1, kit=(415, 515, 3226, 3216), quartz=(3437, 3438, 3440, 3390, 3482, 3427, 3507),
+   outfits=[("C_CHR031_C00", "Dress Uniform", "Tenue habillée", "For the days when she has to look respectable.", "Pour les jours où il faut être présentable.")],
    order=O(CRITICAL, 50, 4, 3, "Blood Feast", "Festin sanglant", "The hunt begins, and everyone is invited.", "La chasse commence, et tout le monde est invité.", [up(STR, 2, 3), (CP, 50, 0, 0)]),
    crafts=[
    C(2052, "AniBtlCraft00", "Murder Strafe", "Querelle mortelle", 0x0E, 5, 7, [P(130), (KO, 20, 0, 0)], 40, "Sprays an area with bullets, laughing.", "Arrose une zone de balles, en riant.", 100, 10),
@@ -106,6 +117,7 @@ ENEMIES = [
    effects=[fx(130, "atk035_0")], hit=Hit(666, 766, eff(130, 12, "", (0.1, 0.0, 0.25), (0.0, 0.0, 15.0), 0.6)),
    weapon=(1340, 585, 0x0A, 1.0, 1, "Swift Blade", "Lame véloce", "The sword and shield of Duvalie the Swift.", "L'épée et le bouclier de Duvalie la Véloce."),
    female=1, kit=(414, 514, 3202, 3218), quartz=(3481, 3520, 3482, 3421, 3546, 3443, 3422),
+   outfits=[("C_CHR035_C00", "Casual Outfit", "Tenue de ville", "The Swift, without her armor.", "La Véloce, sans son armure.")],
    order=O(SPEED, 40, 4, 3, "Godspeed Formation", "Formation véloce", "Keep up, if you can!", "Suivez, si vous le pouvez !", [up(SPD, 2, 2), up(MOV, 2, 2), (INSIGHT, 0, 2, 0)]),
    crafts=[
    C(2500, "AniBtlCraft00", "Flame Brand", "Lame de feu", 0x0C, 3, 6, [P(130), (BURN, 50, 3, 0)], 30, "A swift slash wrapped in flames.", "Une taillade véloce, nimbée de flammes.", 100, 10),
@@ -177,6 +189,7 @@ ENEMIES = [
    field=eff(131, 12, "", (0.0, 0.2, 1.0))),
    weapon=(1332, 560, 0x0C, 4.0, 3, "Fool's Bell", "Clochette du Bouffon", "The Fool's favorite prop.", "L'accessoire favori du Bouffon."),
    female=0, kit=(409, 509, 3207, 3212), quartz=(3599, 3598, 3521, 3558, 3481, 3580, 3518),
+   outfits=[("C_CHR032_C00", "Conductor's Uniform", "Uniforme de contrôleur", "Tickets, please!", "Billets, s'il vous plaît !")],
    order=O(EVADE, 50, 4, 3, "Grand Illusion", "La Grande Illusion", "Now you see us, now you don't.", "Nous voilà… et nous voilà partis.", [up(ATS, 2, 3), (EP, 30, 0, 0)]),
    crafts=[
    C(2653, "AniBtlCraft00", "Seven Spheres", "Les Sept Sphères", 0x0C, 4, 8, [M(150), (VANISH, 30, 2, 0)], 50, "Seven dancing spheres, and some may vanish.", "Sept sphères dansantes… et parfois l'on disparaît.", 100, 10),
@@ -390,11 +403,11 @@ def main():
         o = e.order; o.id = ids + 30; assert len(o.fx) <= 4 and o.value >= 0
         cpp += ["};", "const Order %sOrder = {%d, %d, %d, %d, %d, {%s, %s},\n    {%s,\n     %s},\n    {%s}};" % (tag, o.id, o.base, o.cost, o.turns, o.value, q(o.en), q(o.fr),
                 q(describe_order(o, 0)), q(describe_order(o, 1)), ", ".join("{%d, %d, %d}" % f[:3] for f in (o.fx + [(0, 0, 0, 0)] * 4)[:4])), ""]
-        if e.outfits: cpp[-1:] = ["const Outfit %sOutfits[] = {" % tag] + ["    {%d, %s, {%s, %s}, {%s, %s}}," % (1520 + 4 * (e.id - 28) + i, *map(q, f))
+        if e.outfits: cpp[-1:] = ["const Outfit %sOutfits[] = {" % tag] + ["    {%d, %s, {%s, %s}, {%s, %s}, %s}," % (1520 + 4 * (e.id - 28) + i, *map(q, f), "true" if f[0] in OUTFITS else "false")
                                                                     for i, f in enumerate(e.outfits)] + ["};", ""]
         w = e.weapon
-        (sheets4 if e.model else sheets).append('    {%d, %d, "%s", "%s", %d, %d, %d, %d,\n     {%d, %d, %d, 0x%02X, %.1ff, %d, {%s, %s}, {%s, %s}},\n     %sCrafts, %d, &%sOrder, %s, %d, %sCode, sizeof(%sCode), %sJumps, %d, %sFuncs, %d, %sClips, %d,\n     {%d, %d}, {0x%016Xull, 0x%016Xull}, %s},' % (
-            e.id, e.gid, e.name, e.script, e.donor, e.stats, e.field, e.female, 1480 + e.id - 28, *w[:5], *map(q, w[5:]), tag, len(e.crafts), tag, tag + "Outfits" if e.outfits else "nullptr", len(e.outfits), tag, tag, tag, len(x.rel), tag, len(x.names), tag, len(clips), len(d), len(d_fr), fnv(d), fnv(d_fr), q(e.model) if e.model else "nullptr"))
+        (sheets4 if e.model else sheets).append('    {%d, %d, "%s", "%s", %d, %d, %d, %d, {%s},\n     {%d, %d, %d, 0x%02X, %.1ff, %d, {%s, %s}, {%s, %s}},\n     %sCrafts, %d, &%sOrder, %s, %d, %sCode, sizeof(%sCode), %sJumps, %d, %sFuncs, %d, %sClips, %d,\n     {%d, %d}, {0x%016Xull, 0x%016Xull}, %s},' % (
+            e.id, e.gid, e.name, e.script, e.donor, e.stats, e.field, e.female, ", ".join("%.1ff" % (v / 60) for v in MIGHT[e.id]), 1480 + e.id - 28, *w[:5], *map(q, w[5:]), tag, len(e.crafts), tag, tag + "Outfits" if e.outfits else "nullptr", len(e.outfits), tag, tag, tag, len(x.rel), tag, len(x.names), tag, len(clips), len(d), len(d_fr), fnv(d), fnv(d_fr), q(e.model) if e.model else "nullptr"))
         report.append("%-11s %5d octets, %d fonctions, %d clips pretes" % (tag[1:], len(x.b), len(x.names), len(clips)))
     cpp += ["}  // namespace", "", "Enemy kEnemies[] = {"] + sheets + ["};", "const size_t kEnemyCount = sizeof(kEnemies) / sizeof(kEnemies[0]);", "", "const Enemy kCs4Enemies[] = {"] + sheets4 + ["};", "const size_t kCs4EnemyCount = sizeof(kCs4Enemies) / sizeof(kCs4Enemies[0]);", "", "}  // namespace enemies", ""]
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/enemies_data.cpp"); text = "\n".join(cpp)

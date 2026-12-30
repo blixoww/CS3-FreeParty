@@ -25,6 +25,36 @@ static void Rules() {
   CHECK(rules::Sanitize({0, 1, 2, 3, 4, 5, 6, 7, 8}).size() == rules::kMaxParty);
   CHECK(rules::ReserveOf({0, 1, 2, 3}).empty());
   CHECK((rules::ReserveOf({0, 1, 2, 3, 4, 5}) == Party{4, 5}));
+  CHECK((rules::MostRecent({5, 6}, {6, 7, 5, 99}) == Party{5, 6, 7}));
+  // Sub-menus: never more than 25 faces, whatever the story's party and the number of characters.
+  CHECK((rules::MenuExtras({3, 40, 3, 0, 99}, {0, 1}) == Party{3, 40}));
+  for (size_t shown = 0; shown < 30; ++shown) {
+    Party in, all;
+    for (uint16_t i = 0; i < 48; ++i) all.push_back(i);
+    for (uint16_t i = 0; i < shown; ++i) in.push_back(i);
+    const size_t extra = rules::MenuExtras(all, in).size();
+    CHECK(shown >= rules::kMenuRoom ? extra == 0 : shown + extra == rules::kMenuRoom);
+  }
+  // Faces of the sub-menus: the game's space while they fit, never wider than the screen.
+  CHECK(rules::FacesWidth(4, 3, 18, 60) == 1560 && rules::FaceSpace(4, 3, 18, 1796) == 60);
+  for (size_t others = 0; others <= 18; ++others) {
+    const int space = rules::FaceSpace(4, 3, others, 1220);
+    CHECK(space <= 60 && space >= 44 && rules::FacesWidth(4, 3, others, space) <= 1220);
+    CHECK(space == 60 || rules::FacesWidth(4, 3, others, space + 1) > 1220);
+  }
+  // Second master quartz: the 28 of the game, each once; the 14 enemies all get one beside 14 already lent.
+  std::set<uint16_t> lent = {3200, 3201, 3202, 3203, 3205, 3206, 3208, 3209, 3211, 3212, 3213, 3215, 3222, 3227};
+  for (const auto& c : kChars) {
+    if (c.group != kGroupEnemy) continue;
+    const auto order = rules::SecondQuartzOrder(c.subMaster);
+    const std::set<uint16_t> all(order.begin(), order.end());
+    CHECK(order.front() == c.subMaster && order.size() == 28 && all.size() == 28 && *all.begin() == 3200 && *all.rbegin() == 3227);
+    bool got = false;
+    for (uint16_t item : order)
+      if (item != c.masterQuartz && lent.insert(item).second) { got = true; break; }
+    CHECK(got);
+  }
+  CHECK(rules::MasterQuartzLevel(1) == 2 && rules::MasterQuartzLevel(45) == 6 && rules::MasterQuartzLevel(99) == 7);
   CHECK(rules::Consistent({0, 1, 2, 3, 4}, {4}));
   CHECK(!rules::Consistent({0, 1, 2, 3, 4}, {}));
   CHECK(!rules::Consistent({}, {}));

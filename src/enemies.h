@@ -63,6 +63,7 @@ struct Outfit {
   const char* model;
   const char* name[2];
   const char* text[2];
+  bool cs4;  // the model comes with the Cold Steel IV pack: see Available
 };
 
 struct Enemy {
@@ -72,6 +73,7 @@ struct Enemy {
   const char* script;
   uint16_t donor, stats, field;  // members whose orbment, statistics and field attack are copied
   uint8_t female;
+  float growth[5];  // HP, STR, DEF, ATS, ADF per level, added to those of `stats`
   Weapon weapon;
   const Craft* crafts;
   size_t craftCount;
@@ -97,6 +99,11 @@ extern const size_t kEnemyCount;
 // functions extend the script of the pack, not the one of the game.
 extern const Enemy kCs4Enemies[];
 extern const size_t kCs4EnemyCount;
+
+// The Cold Steel IV pack is in place. Without it, its outfits stay items of the game, so that a save
+// where somebody wears one still works, but they show the usual model and nobody is given one.
+inline bool g_hasPack = false;
+inline bool Available(const Outfit& f) { return g_hasPack || !f.cs4; }
 
 inline const Enemy* Find(uint16_t id) {
   for (size_t i = 0; i < kEnemyCount; ++i)

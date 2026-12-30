@@ -9,6 +9,7 @@
 #include "hiteffect.h"
 #include "hook.h"
 #include "log.h"
+#include "menu.h"
 #include "portraits.h"
 #include "rules.h"
 #include "tables.h"
@@ -106,6 +107,8 @@ void WriteMine() {
     const uint16_t level = g_cfg.raiseLevel ? game::ReferenceLevel(g_snap.gameParty) : 0;
     for (auto id : team) game::GiveStarterKit(id, KitFor(g_cfg, id), level);
   }
+  const game::Party recent = rules::MostRecent(team, g_cfg.recent);
+  if (recent != g_cfg.recent) ConfigSaveRecent(g_cfg.recent = recent);
   game::ClearFollowers(team);
   game::WriteParty(team, rules::ReserveOf(team), false);
   g_lastWritten = game::ReadParty();
@@ -354,6 +357,8 @@ bool UpdateSnapshot() {
   return changed;
 }
 
+uint64_t g_statsDone = 0;  // enemies whose statistics were computed again since the map was loaded
+
 // Before each map is loaded, and the first one comes before the first tick: the game resumes the
 // last save by itself. Without the story's party in the preload list, its next scene started a
 // battle with characters who were not there ("Designated character that does not exist").
@@ -364,7 +369,37 @@ void BeforeMap() {
   if (!lock.owns_lock()) return Log("map start: busy, characters to keep unchanged");
   g_enemyTables = tables;
   g_mapDuringScene = true;
+  g_statsDone = 0;
   UpdatePreload();
+}
+
+// What an enemy who came once must have, whatever version of the mod set them up: the party's at every
+// tick, the others in turn, since the camp menu shows them too.
+void CompleteEnemies() {
+  static size_t s_next = 0;
+  game::Party ids = game::ReadParty();
+  ids.push_back(enemies::kEnemies[s_next++ % enemies::kEnemyCount].id);
+  for (auto id : ids)
+    if (enemies::Find(id)) {
+      game::OpenQuartzSlots(id);
+      game::FillEmptyOrbment(id);
+      game::CompleteSecondQuartz(id);
+      game::LearnCrafts(id);
+      game::LearnBraveOrder(id);
+      game::GiveOutfits(id);
+      if (!(g_statsDone >> id & 1)) game::RefreshStats(id);
+      g_statsDone |= 1ull << id;
+    }
+}
+
+// Everybody who already came, for the reserve of the sub-menus, which has no room for all of them: the story's party
+// first (the player's formation hides it), then the last ones the player had, then the others.
+game::Party AwayCharacters() {
+  game::Party ids = rules::MostRecent(g_snap.gameParty, g_cfg.recent), out;
+  for (const auto& c : kChars) ids.push_back(c.id);
+  for (auto id : Usable(rules::MostRecent(ids, {})))
+    if (!game::NeverSetUp(id) && !game::OnlyFollows(id)) out.push_back(id);
+  return out;
 }
 
 void Tick() {
@@ -380,14 +415,8 @@ void Tick() {
   changed |= KeepPartyConsistent();
   changed |= RunPendingRequest();
 
-  if (g_snap.inGame && g_enemyTables && !game::InBattle())
-    for (auto id : game::ReadParty())
-      if (enemies::Find(id)) {
-        game::OpenQuartzSlots(id);
-        game::FillEmptyOrbment(id);
-        game::LearnBraveOrder(id);
-        game::GiveOutfits(id);
-      }
+  if (g_snap.inGame && g_enemyTables && !game::InBattle()) CompleteEnemies();
+  menu::SetAway(g_snap.inGame && g_cfg.menuEveryone ? AwayCharacters() : game::Party());
   if (g_actorsPending && g_snap.inGame && !game::InBattle()) UpdateActors();
   hook::RepairEnemyActors();
   hook::FlyEnemies(g_savedLeader != 0xFFFF);
@@ -402,12 +431,55 @@ void Tick() {
   if (changed) NotifyUi();
 }
 
+// The game often never finishes closing: once its objects are being freed there is nothing left to save, so a
+// process still there after kClosingMs is ended, and the log says where its main thread was.
+constexpr DWORD kClosingMs = 4000;
+struct Stuck {
+  HANDLE thread;
+  CONTEXT context;
+  uintptr_t stack[512];
+  SIZE_T read;
+} g_stuck;
+
+DWORD WINAPI EndIfStuck(void*) {
+  Sleep(kClosingMs + 1000);  // the thread below may itself wait for a lock of the stuck one
+  TerminateProcess(GetCurrentProcess(), 0);
+  return 0;
+}
+
+DWORD WINAPI ReportIfStuck(void*) {
+  Sleep(kClosingMs);
+  Stuck& s = g_stuck;
+  s.context.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+  if (s.thread && SuspendThread(s.thread) != static_cast<DWORD>(-1)) {
+    if (GetThreadContext(s.thread, &s.context))
+      ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(s.context.Rsp), s.stack, sizeof(s.stack), &s.read);
+    ResumeThread(s.thread);
+  }
+  std::string calls;
+  char text[24];
+  size_t found = 0;
+  for (size_t i = 0; i < s.read / 8 && found < 24; ++i)
+    if (s.stack[i] > 0x140001000 && s.stack[i] < 0x1407EA000) {  // may be a return address in the game's code
+      snprintf(text, sizeof(text), " %llX", static_cast<unsigned long long>(s.stack[i]));
+      calls += text;
+      ++found;
+    }
+  Log("still closing after %lu ms: ended by the mod. At %llX, rcx %llX, stack:%s", kClosingMs,
+      static_cast<unsigned long long>(s.context.Rip), static_cast<unsigned long long>(s.context.Rcx), calls.c_str());
+  TerminateProcess(GetCurrentProcess(), 0);
+  return 0;
+}
+
 // The game starts closing normally (game thread): its objects go away one after the other.
 bool g_closing = false;
 void OnGameClosing() {
   g_closing = true;
   Log("game closing");
   if (!g_fatalSeen && !g_markerPath.empty()) DeleteFileW(g_markerPath.c_str());
+  DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_stuck.thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
+  for (auto run : {&ReportIfStuck, &EndIfStuck})
+    if (HANDLE t = CreateThread(nullptr, 0, run, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
 void TimedTick() {
@@ -532,6 +604,7 @@ DWORD WINAPI BootThread(LPVOID) {
     else Log("enemy animations unavailable: enemies turned off");
     hook::InstallCloseHook(&OnGameClosing);
     hook::InstallLeaderHook(&StoryLeader);
+    if (!menu::InstallHooks()) Log("sub-menus: only show the party");
     if (g_cfg.gameDebugLog) hook::InstallGameDebugLog();
     std::lock_guard<std::mutex> lock(g_mu);
     g_snap.actorHook = hooked;

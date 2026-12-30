@@ -84,10 +84,10 @@ bool OpenSlot(uint16_t id, uint16_t slot) {
   return true;
 }
 
-// Marks `id` as having received the quartz of the sheet, in the save. False if it was already.
-bool MarkQuartzGiven(uint16_t id) {
+// Marks `id` as having received the quartz of the sheet (or what `slot` stands for), in the save. False if it was already.
+bool MarkQuartzGiven(uint16_t id, uint16_t slot = kMarksSlot) {
   if (id < kFirstMarked || id >= kFirstMarked + 16) return false;
-  uint16_t& marks = SlotLevels(kMarksChar)[kMarksSlot];
+  uint16_t& marks = SlotLevels(kMarksChar)[slot];
   const uint16_t bit = static_cast<uint16_t>(1u << (id - kFirstMarked));
   if (marks & bit) return false;
   marks |= bit;
@@ -101,18 +101,41 @@ bool Worn(uint16_t item, uint16_t slot) {
   return false;
 }
 
+// Level of the characters when the shops of the last chapter sell the armor of the late kits.
+constexpr uint16_t kLateLevel = 53;
+
+// A master quartz keeps its level whoever wears it, and a new one starts at 1. The story's are at 5 or 6 when
+// their owners are at 45, at 7 from 52 on.
+void RaiseMasterQuartz(uint16_t item, uint16_t level) {
+  const auto want = static_cast<uint8_t>(rules::MasterQuartzLevel(level));
+  if (At<uint8_t (*)(void*, uint32_t)>(addr::kMasterLevel)(Inv(), item) >= want) return;
+  At<void (*)(void*, uint32_t, uint8_t, uint8_t)>(addr::kSetMasterLevel)(Inv(), item, want, 1);
+}
+
 // The game's rules (its help, I_NOTE_HELP085): the second master quartz is borrowed, from the bag or from
 // somebody's first slot, by one person at most, and only its first ability works. If somebody has the one
-// of the sheet already: protection from ailments, from death, from magic.
+// of the sheet already: another one the player owns, or else a new one.
 bool GiveSubMaster(const CharInfo& c) {
   const uint16_t* orb = Orb(c.id);
   if (c.subMaster == kNoItem || !SlotLevels(c.id)[1] || orb[1] != kEmptySlot) return false;
-  for (uint16_t item : {c.subMaster, uint16_t{3208}, uint16_t{3210}, uint16_t{3203}, uint16_t{3214}}) {
-    if (item == orb[0] || Worn(item, 1)) continue;
-    if (!InBag(item) && !Worn(item, 0)) AddItem(item);
-    return SetQuartz(c.id, item, 1);
-  }
+  const auto order = rules::SecondQuartzOrder(c.subMaster);
+  for (bool mayAdd : {false, true})
+    for (uint16_t item : order) {
+      if (item == orb[0] || Worn(item, 1)) continue;
+      if (!InBag(item) && !Worn(item, 0)) {
+        if (!mayAdd && item != c.subMaster) continue;
+        AddItem(item);
+        RaiseMasterQuartz(item, Level(c.id));
+      }
+      return SetQuartz(c.id, item, 1);
+    }
+  Log("char %u: no second master quartz left", c.id);
   return false;
+}
+
+void FillCp(uint16_t id) {
+  uint8_t* s = Stats(id);
+  *reinterpret_cast<uint16_t*>(s + 0xC) = *reinterpret_cast<uint16_t*>(s + 0xE);
 }
 
 // The quartz of the character sheet, in the empty slots. The sheet gives positions along the orbment's
@@ -140,6 +163,10 @@ uint16_t Level(uint16_t id) {
   return Ready() && id < kMaxCharId ? *reinterpret_cast<uint16_t*>(Stats(id) + 0x38) : 0;
 }
 
+bool OnlyFollows(uint16_t id) {
+  return Ready() && id < kMaxCharId && *reinterpret_cast<uint32_t*>(Obj() + kOffFlags + id * 4) & kFlagFollower;
+}
+
 bool NeverSetUp(uint16_t id) {
   if (!Ready() || id >= kMaxCharId) return false;
   return Equip(id)[0] == kEmptySlot && Orb(id)[0] == kEmptySlot;
@@ -163,13 +190,16 @@ bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level) {
     At<void (*)(void*, uint16_t, uint16_t, uint8_t)>(addr::kSetLevel)(g, id, level, 0);
 
   GiveAndEquip(id, kit.weapon, 0);
-  GiveAndEquip(id, kit.armor, 1);
-  GiveAndEquip(id, kit.boots, 2);
+  const auto* e = enemies::Find(id);
+  const bool late = e && Level(id) >= kLateLevel;
+  GiveAndEquip(id, late ? (e->female ? 421 : 420) : kit.armor, 1);
+  GiveAndEquip(id, late ? (e->female ? 521 : 520) : kit.boots, 2);
 
   OpenSlot(id, 0);
-  GiveQuartz(id, kit.masterQuartz, 0);
+  if (GiveQuartz(id, kit.masterQuartz, 0) && e) RaiseMasterQuartz(kit.masterQuartz, Level(id));
   const int quartz = FillOrbment(*c);
   if (c->group == kGroupEnemy) OpenQuartzSlots(id), GiveSubMaster(*c), MarkQuartzGiven(id);
+  if (c->group == kGroupEnemy && SlotLevels(id)[1]) MarkQuartzGiven(id, kSecondMarksSlot);
 
   // Crafts: those of their level, then the S-craft and the brave order the story teaches apart.
   At<void (*)(void*, uint16_t, uint16_t, void*)>(addr::kLearnByLevel)(Inv(), id, Level(id), nullptr);
@@ -180,6 +210,7 @@ bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level) {
   if (c->order) At<void* (*)(void*, uint16_t, uint16_t)>(addr::kLearnOrder)(Inv(), id, c->order);
 
   At<void (*)(void*, uint16_t)>(addr::kUpdateStats)(g, id);
+  FillCp(id);
   uint8_t* s = Stats(id);  // full HP and EP with the new equipment, as the game's reset does
   *reinterpret_cast<uint32_t*>(s) = *reinterpret_cast<uint32_t*>(s + 4);
   *reinterpret_cast<uint16_t*>(s + 8) = *reinterpret_cast<uint16_t*>(s + 0xA);
@@ -202,6 +233,19 @@ void FillEmptyOrbment(uint16_t id) {
   Log("char %u had no quartz: %d given, master quartz %u and %u", id, quartz, orb[0], orb[1]);
 }
 
+void CompleteSecondQuartz(uint16_t id) {
+  const CharInfo* c = FindChar(id);
+  if (!c || !Ready() || NeverSetUp(id) || !SlotLevels(id)[1] || !MarkQuartzGiven(id, kSecondMarksSlot)) return;
+  const bool given = GiveSubMaster(*c);
+  UpdateStats(id);
+  FillCp(id);
+  Log("char %u: CP filled, second master quartz %u%s", id, Orb(id)[1], given ? " given" : "");
+}
+
+void RefreshStats(uint16_t id) {
+  if (enemies::Find(id) && Ready() && !NeverSetUp(id)) UpdateStats(id);
+}
+
 void LearnBraveOrder(uint16_t id) {
   const CharInfo* c = FindChar(id);
   if (!c || !c->order || !Ready() || NeverSetUp(id) || Listed(kOffOrders, 0x10, c->order, id, false)) return;
@@ -213,12 +257,31 @@ void LearnBraveOrder(uint16_t id) {
   Log("char %u: brave order %u %s", id, c->order, learned ? "learned" : "refused");
 }
 
+void LearnCrafts(uint16_t id) {
+  static uint32_t asked[kMaxCharId] = {};  // level and number of crafts of the last time: nothing new until one changes
+  const auto* e = enemies::Find(id);
+  if (!e || !Ready() || NeverSetUp(id)) return;
+  const auto& known = reinterpret_cast<const DynArrayU16*>(Obj() + kOffCrafts)[id];
+  auto knows = [&](uint16_t craft) {
+    for (uint32_t i = 0; i < known.count; ++i)
+      if (known.data[i] == craft) return true;
+    return false;
+  };
+  bool all = true;
+  for (size_t i = 0; i < e->craftCount; ++i) all &= knows(e->crafts[i].id);
+  const uint32_t before = known.count;
+  if (all || asked[id] == (Level(id) << 16 | before)) return;
+  At<void (*)(void*, uint16_t, uint16_t, void*)>(addr::kLearnByLevel)(Inv(), id, Level(id), nullptr);
+  Log("char %u: %u crafts at level %u, %u before", id, known.count, Level(id), before);
+  asked[id] = Level(id) << 16 | known.count;
+}
+
 void GiveOutfits(uint16_t id) {
   const auto* e = enemies::Find(id);
   if (!e || !Ready() || NeverSetUp(id)) return;
   for (size_t i = 0; i < e->outfitCount; ++i) {
     const uint16_t item = e->outfits[i].id;
-    if (Equip(id)[5] == item || InBag(item)) continue;
+    if (!enemies::Available(e->outfits[i]) || Equip(id)[5] == item || InBag(item)) continue;
     AddItem(item);
     Log("char %u: outfit %u %s", id, item, InBag(item) ? "given" : "refused");
   }

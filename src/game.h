@@ -114,9 +114,23 @@ void FillEmptyOrbment(uint16_t id);
 // The brave order of `id`, for an enemy set up before the mod had one for them.
 void LearnBraveOrder(uint16_t id);
 
+// The crafts of the sheet that `id` should know at their level: a character set up before the mod had
+// one of them would only learn it at their next level.
+void LearnCrafts(uint16_t id);
+
+// The second master quartz of an enemy left without one by an earlier version, and full CP. Once per enemy
+// and per save: one taken off stays off.
+void CompleteSecondQuartz(uint16_t id);
+
+// Statistics of an enemy computed again: the save keeps those of the version of the mod that wrote it.
+void RefreshStats(uint16_t id);
+
 // Puts the costumes of an enemy in the bag, unless they are there or worn.
 void GiveOutfits(uint16_t id);
 
 uint16_t Level(uint16_t id);
+
+// In the party of the story, but only following.
+bool OnlyFollows(uint16_t id);
 
 }  // namespace game

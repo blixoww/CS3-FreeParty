@@ -44,4 +44,54 @@ bool IsScene(uint16_t eventKind, const char* function) {
   return eventKind != kNone && (eventKind == 0 || eventKind >= 10);
 }
 
+Party MenuExtras(const Party& away, const Party& shown) {
+  Party all = shown;
+  for (uint16_t id : away) {
+    if (all.size() >= kMenuRoom) break;
+    if (id < kMaxCharId && std::find(all.begin(), all.end(), id) == all.end()) all.push_back(id);
+  }
+  return Party(all.begin() + shown.size(), all.end());
+}
+
+int FacesWidth(size_t fighting, size_t reserve, size_t others, int space) {
+  const auto group = [&](size_t n, int least) { return std::max(static_cast<int>(n) * space, least); };
+  return group(fighting, 160) + (reserve ? group(reserve, 116) + 30 : 0) + (others ? group(others, 116) + 30 : 0);
+}
+
+int FaceSpace(size_t fighting, size_t reserve, size_t others, int room) {
+  int space = kFaceSpace;
+  while (space > 40 && FacesWidth(fighting, reserve, others, space) > room) --space;
+  return space;
+}
+
+int MasterQuartzLevel(int level) {
+  return level >= 52 ? 7 : level >= 45 ? 6 : level >= 35 ? 5 : level >= 25 ? 4 : level >= 15 ? 3 : 2;
+}
+
+std::vector<uint16_t> SecondQuartzOrder(uint16_t sheet) {
+  static const uint16_t kProtection[] = {3208, 3210, 3203, 3214};
+  static const uint16_t kArts[] = {3223, 3215, 3221, 3212, 3225};
+  static const uint16_t kBlows[] = {3222, 3227, 3216, 3226, 3220, 3218, 3217, 3206, 3213, 3201, 3202};
+  static const uint16_t kAnyone[] = {3205, 3211, 3224, 3200, 3219, 3204, 3209, 3207};
+  std::vector<uint16_t> out{sheet};
+  const auto add = [&](const auto& list) {
+    for (uint16_t item : list)
+      if (std::find(out.begin(), out.end(), item) == out.end()) out.push_back(item);
+  };
+  const bool arts = std::find(std::begin(kArts), std::end(kArts), sheet) != std::end(kArts);
+  add(kProtection);
+  if (arts) add(kArts); else add(kBlows);
+  add(kAnyone);
+  if (arts) add(kBlows); else add(kArts);
+  return out;
+}
+
+Party MostRecent(const Party& ids, const Party& recent) {
+  Party out;
+  for (const Party* from : {&ids, &recent})
+    for (uint16_t id : *from)
+      if (id < kMaxCharId && std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
+  return out;
+}
+
 }  // namespace rules

@@ -23,12 +23,15 @@ struct Config {
   std::map<unsigned short, game::Kit> kitOverrides;  // char id -> kit
   // Last party/reserve chosen by the story, kept across crashes for the "Réparer" button.
   game::Party lastGameParty, lastGameReserve;
+  bool menuEveryone = true;  // the sub-menus also show those who came once and are not in the party
+  game::Party recent;        // last ones the player had in a formation, first in that menu
 };
 
 void ConfigSetPath(const std::wstring& iniPath);
 Config ConfigLoad();
 void ConfigSaveGeneral(const Config& c);  // hotkey, priority, team
 void ConfigSaveGameParty(const game::Party& party, const game::Party& reserve);
+void ConfigSaveRecent(const game::Party& recent);
 void ConfigSavePreset(const std::wstring& name, const game::Party& team);
 void ConfigDeletePreset(const std::wstring& name);
 
@@ -36,5 +39,5 @@ game::Kit KitFor(const Config& c, unsigned short id);
 std::wstring TeamToString(const game::Party& team);  // "Rean, Alisa, Laura"
 game::Party TeamFromString(const std::wstring& s);
 std::wstring IdsToString(const game::Party& ids);  // "0,17,16": raw ids, no filtering
-game::Party IdsFromString(const std::wstring& s);
+game::Party IdsFromString(const std::wstring& s, size_t most = 16);
 std::wstring HotkeyName(unsigned vk);

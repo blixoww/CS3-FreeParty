@@ -66,6 +66,17 @@ for e in ENEMIES + [e for e in CS4 if os.path.exists(f'{sys.argv[1]}/{e.script}c
         for name, i in (('AniFieldAttack', 157), ('AniFieldAttack2', 157), ('AniAssaultAttack', 158)):
             if not any(op == 0x32 and r[0] == 12 and r[2][1] == i and r[-1] == 2 for op, _, r in sen.decode(new, first[name], T[name][1])[0]): problem(e.script, name, 'does not hit')
         if {r[2] for op, _, r in sen.decode(new, first['Init'], T['Init'][1])[0] if op == 0x32 and r[0] == 10} < {157, 158}: problem(e.script, 'blow not loaded')
+        # Whoever has a weapon receives it when created, once (Toval and Vita fought bare-handed).
+        def attached(name, deep=0):
+            given = []
+            for op, _, r in sen.decode(new, first[name], T[name][1])[0]:
+                to = r[1].strip("'") if op in (2, 4) and r[0] == OWN else None
+                if op == 0x30 and not r[0]: given.append((r[2], r[3]))
+                elif to in first and to != 'AniWait' and deep < 3: given += attached(to, deep + 1)
+            return given
+        given = attached('Init')
+        for w in attached('AniAttachMainWeapon') if 'AniAttachMainWeapon' in first and e.name != 'McBurn' else ():   # he draws his sword for some crafts only
+            if given.count(w) != 1: problem(e.script, 'weapon', *w, 'given', given.count(w), 'times by Init')
         # A shared function played with a clip they do not have shows a frozen character.
         for name, (a, z) in T.items():
             if name.startswith(sen.DATA): continue

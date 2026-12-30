@@ -208,7 +208,7 @@ def build(e, have, voices):
             x.ins(0x2A, 0, ME, "", point, on); x.ins(0x76, ME, point, "equip", 256, 0.0, -1.0, -1.0, -1.0)
         if weapon: x.call("AniAttachMainWeapon")
         if weapon and e.story: x.call("EraseEquip")   # l'histoire les montre sans arme, sauf quand elle la sort
-    new("Init", True); load(e.own_init)
+    new("Init", True); load(e.own_init or e.story)   # l'Init des personnages de l'histoire ne donne pas l'arme
     if e.own_init: x.ins(0x04, OWN, "AniWait")
     else: x.ins(0x04, OWN, "Init_org")
     x.ret()

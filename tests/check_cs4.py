@@ -11,6 +11,7 @@ def problem(*a):
     global bad; bad += 1; print('BAD', *a)
 out = cs4_pack.build(lambda *a: None); a3 = pka.Archive(sen.GAME + '/data/asset/D3D11/assets.pka')
 known = set(cs4_pack.listed())
+for f in sorted(known - set(out)): print('  no longer in the pack:', f)
 def exists(path): return path in out or os.path.exists(f'{sen.GAME}/{path}')
 def asset(name): return name + '.pkg' in a3.pk or exists(f'data/asset/D3D11/{name}.pkg')
 for path in out:

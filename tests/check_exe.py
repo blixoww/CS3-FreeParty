@@ -28,6 +28,20 @@ for name, s, size in sigs:
     if not ok: print('MISMATCH', name, len(b), size, at(addr[name], len(b)).hex())
 missing = set(addr) - {s[0] for s in sigs} - {'kGameObjectPtr', 'kLanguage', 'kModelLockOwner'}
 print(len(sigs), 'signatures, addresses without one:', missing or 'none'); bad += bool(missing)
+# The faces of the sub-menus ask kCampList: the instruction before the return address calls it.
+a = addr['kFacesReserve']; call = at(a - 5, 5)
+if call[0] != 0xE8 or a + struct.unpack('<i', call[1:])[0] != addr['kCampList']: bad += 1; print('NOT A CALL')
+# The space between these faces, 60, where menu.cpp changes it: imul r, r/m, 60 four times, then mov dword [rdi+2FC], 60.
+a = addr['kFacesWidth']; spaces = [int(x, 16) for x in re.search(r'kSpaces\[\] = \{([^}]+)\}', open(root + '/src/menu.cpp').read())[1].split(',')]
+for i, k in enumerate(spaces):
+    want = b'\xC7\x87\xFC\x02\x00\x00\x3C\x00\x00\x00' if i == 4 else None
+    b = at(a + k - 6, 10) if want else at(a + k - 3 - (i == 0), 4 + (i == 0))
+    if (b != want) if want else (b[-1] != 60 or 0x6B not in b[:2 + (i == 0)]): bad += 1; print('NOT A SPACE', i, b.hex())
+# Prologues the mod replaces in menu.cpp: the same as in addresses.h.
+menu = open(root + '/src/menu.cpp').read()
+for arr, fn in (('kList', 'kCampList'),):
+    b = bytes(int(x, 16) for x in re.findall(r'0x(..)', re.search(arr + r'\[\d+\] = \{([^}]+)\}', menu)[1]))
+    if at(addr[fn], len(b)) != b: bad += 1; print('MISMATCH', arr)
 hk = open(root + '/src/hook.cpp').read()
 for arr, name in re.findall(r'uint8_t kSyncPrologue\[19\] = \{([^}]+)\}()', hk):
     b = bytes(int(x, 16) for x in re.findall(r'0x(..)', arr)); bad += at(addr['kSyncPartyActors'], 19) != b

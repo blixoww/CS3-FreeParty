@@ -17,6 +17,8 @@ constexpr uint32_t kOffIcons = 0x4030;      // texture of the second sheet of sm
 constexpr uint32_t kOffTextures = 0x4648;   // textures loaded by name
 constexpr uint32_t kOffParty = 0x34E220;    // DynArray of u16
 constexpr uint32_t kOffReserve = 0x34E230;  // DynArray of u16: members not fighting
+constexpr uint32_t kOffTeams = 0x34E2E8;    // DynArray of u16 for each team, when the story splits the party
+constexpr uint32_t kTeamCount = 6;
 constexpr uint32_t kOffInventory = 0x356628;
 constexpr uint32_t kOffBag = 0x356630;     // { u32 count, -, item*[] }: 0x20 bytes each, id and number first (u16)
 constexpr uint32_t kOffOrders = 0x356660;  // same, brave orders learned: 0x10 bytes each, order and character first (u16)
@@ -30,6 +32,7 @@ constexpr uint32_t kOffSlotLevels = 0x35A3B0;  // same layout: 0 closed, 1 open
 // The game saves the slot levels of 48 characters and nobody is number 47: its last one holds the mod's
 // "quartz already given" marks, one bit per enemy from 28 on. They follow each save.
 constexpr uint16_t kMarksChar = 47, kMarksSlot = 8, kFirstMarked = 28;
+constexpr uint16_t kSecondMarksSlot = 7;  // same marks for the second master quartz and the first full CP
 constexpr uint32_t kOffChatter = 0x374180;     // table of the lines said in passing (t_active)
 constexpr uint32_t kOrbStride = 0x12;
 constexpr uint32_t kOffFlags = 0x35C4F8;    // per character u32

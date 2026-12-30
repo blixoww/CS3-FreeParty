@@ -171,6 +171,7 @@ int LoadPack(const std::wstring& game) {
   }
   g_pack = std::move(pack);
   for (size_t i = 0; i < enemies::kCs4EnemyCount; ++i) enemies::UseCs4(enemies::kCs4Enemies[i]);
+  enemies::g_hasPack = true;
   Log("Cold Steel IV pack: %u files, used", static_cast<unsigned>(files));
   return static_cast<int>(enemies::kCs4EnemyCount);
 }

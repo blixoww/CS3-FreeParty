@@ -92,10 +92,10 @@ std::wstring IdsToString(const game::Party& ids) {
   return s;
 }
 
-game::Party IdsFromString(const std::wstring& s) {
+game::Party IdsFromString(const std::wstring& s, size_t most) {
   game::Party out;
   for (const auto& tok : Split(s, L','))
-    if (iswdigit(tok[0]) && out.size() < 16) out.push_back(static_cast<uint16_t>(_wtoi(tok.c_str())));
+    if (iswdigit(tok[0]) && out.size() < most) out.push_back(static_cast<uint16_t>(_wtoi(tok.c_str())));
   return out;
 }
 
@@ -104,11 +104,15 @@ void ConfigSaveGameParty(const game::Party& party, const game::Party& reserve) {
   Write(L"State", L"GameReserve", IdsToString(reserve));
 }
 
+void ConfigSaveRecent(const game::Party& recent) { Write(L"State", L"Recent", IdsToString(recent)); }
+
 Config ConfigLoad() {
   Config c;
   c.enabled = Read(L"General", L"Enabled", L"1") != L"0";
   c.lastGameParty = IdsFromString(Read(L"State", L"GameParty"));
   c.lastGameReserve = IdsFromString(Read(L"State", L"GameReserve"));
+  c.recent = IdsFromString(Read(L"State", L"Recent"), rules::kMaxCharId);
+  c.menuEveryone = Read(L"General", L"MenuEveryone", L"1") != L"0";
   c.hotkey = ParseHotkey(Read(L"General", L"Hotkey", L"F8"));
   c.priorityMine = _wcsicmp(Read(L"General", L"Priority", L"Game").c_str(), L"Mine") == 0;
   c.giveStarterKit = Read(L"General", L"GiveStarterKit", L"1") != L"0";
@@ -148,6 +152,7 @@ void ConfigSaveGeneral(const Config& c) {
   Write(L"General", L"HideAfterApply", c.hideAfterApply ? L"1" : L"0");
   Write(L"General", L"PreloadAll", c.preloadAll ? L"1" : L"0");
   Write(L"General", L"RaiseLevel", c.raiseLevel ? L"1" : L"0");
+  Write(L"General", L"MenuEveryone", c.menuEveryone ? L"1" : L"0");
   Write(L"General", L"Language", c.language);
   Write(L"General", L"Team", TeamToString(c.team));
 }

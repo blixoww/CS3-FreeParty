@@ -71,4 +71,15 @@ void* InstallHook(uintptr_t address, const uint8_t* prologue, size_t size, void*
   return tramp;
 }
 
+bool PutByte(uintptr_t address, uint8_t value) {
+  auto* at = reinterpret_cast<uint8_t*>(address);
+  if (*at == value) return true;
+  DWORD old;
+  if (!VirtualProtect(at, 1, PAGE_EXECUTE_READWRITE, &old)) return false;
+  *at = value;
+  VirtualProtect(at, 1, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), at, 1);
+  return true;
+}
+
 }  // namespace patch

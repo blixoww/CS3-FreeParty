@@ -24,4 +24,7 @@ void* InstallHook(uintptr_t address, const uint8_t (&prologue)[N], void* detour,
   return InstallHook(address, prologue, N, detour, name);
 }
 
+// Replaces one byte of the game's code (nothing to do if it is there already).
+bool PutByte(uintptr_t address, uint8_t value);
+
 }  // namespace patch
