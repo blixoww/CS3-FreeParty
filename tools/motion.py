@@ -1,7 +1,7 @@
 """Mouvement contenu dans un clip d'animation du jeu : de quoi verifier, sans lancer le jeu, qu'une
 attaque ou une pose bouge vraiment au moment voulu.
 `python3 -I motion.py chr031 BTL_ATTACKa ...` : degres parcourus par les os, par tranche de 1/15 s."""
-import math, os, struct, sys
+import math, os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pka, sen
 
@@ -39,11 +39,25 @@ def motion(d):
     return start, end, turn
 
 class Clips:
-    def __init__(self): self.a, self.seen = pka.Archive(sen.GAME + "/data/asset/D3D11/assets.pka"), {}
+    def __init__(self, pack=None):
+        """`pack` : dossier ou tests/check_cs4.py a ecrit le pack de Cold Steel IV."""
+        self.a, self.seen, self.pack = pka.Archive(sen.GAME + "/data/asset/D3D11/assets.pka"), {}, pack
+    def loose(self, package, clip):
+        """Fichier du clip dans un paquet du pack, ou None."""
+        path = "%s/data/asset/D3D11/%s.pkg" % (self.pack, package)
+        if not self.pack or not os.path.exists(path): return None
+        with open(path, "rb") as f:
+            n = struct.unpack("<2I", f.read(8))[1]; rows = [struct.unpack("<64s4I", f.read(80)) for _ in range(n)]
+            def get(r): f.seek(r[3]); return pka.lz4(f.read(r[2]), r[1])
+            files = {r[0].split(b"\0")[0].decode(): r for r in rows}
+            m = re.search(r'<asset symbol="[^"]*_CLIP_%s">.*?path="([^"]+)" type="p_collada"' % re.escape(clip), get(files["asset_D3D11.xml"]).decode(), re.S)
+            return get(files[m[1].split("/")[-1]]) if m else None
     def __call__(self, package, clip):
         """Le mouvement du clip, ou None si le paquet ne le contient pas."""
         if (package, clip) not in self.seen:
-            f = self.a.clip(package + ".pkg", clip); self.seen[package, clip] = motion(self.a.read(package + ".pkg", f)) if f else None
+            if package + ".pkg" in self.a.pk: f = self.a.clip(package + ".pkg", clip); d = self.a.read(package + ".pkg", f) if f else None
+            else: d = self.loose(package, clip)
+            self.seen[package, clip] = motion(d) if d else None
         return self.seen[package, clip]
 
 if __name__ == "__main__":

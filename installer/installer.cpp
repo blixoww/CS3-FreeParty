@@ -266,6 +266,30 @@ void RemovePortraits(const std::wstring& game) {
   FindClose(find);
 }
 
+// What tools/cs4_pack.py took from Cold Steel IV: every file it wrote is in its list.
+void RemoveCs4Pack(const std::wstring& game) {
+  const std::wstring dir = Bin(game) + L"\\CS3FreeParty-cs4";
+  HANDLE f = CreateFileW((dir + L"\\liste.txt").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f == INVALID_HANDLE_VALUE) return;
+  std::string list(GetFileSize(f, nullptr) & 0xFFFFF, '\0');
+  DWORD got = 0;
+  if (!ReadFile(f, list.data(), static_cast<DWORD>(list.size()), &got, nullptr)) got = 0;
+  CloseHandle(f);
+  std::wstring line;
+  for (const char c : list.substr(0, got)) {
+    if (c != '\n') {
+      line += c == '/' ? L'\\' : static_cast<wchar_t>(static_cast<unsigned char>(c));
+      continue;
+    }
+    // Only names inside the game's folder.
+    if (!line.empty() && line.find(L"..") == std::wstring::npos && line.find(L':') == std::wstring::npos)
+      DeleteFileW((game + L"\\" + line).c_str());
+    line.clear();
+  }
+  DeleteFileW((dir + L"\\liste.txt").c_str());
+  RemoveDirectoryW(dir.c_str());
+}
+
 Result DoUninstall(const std::wstring& game, bool removeSettings) {
   std::wstring bin = Bin(game), dll = bin + L"\\" + kDllName;
   if (FileExists(dll)) {
@@ -273,6 +297,7 @@ Result DoUninstall(const std::wstring& game, bool removeSettings) {
     if (!DeleteFileW(dll.c_str())) return GetLastError() == ERROR_ACCESS_DENIED ? kAccessDenied : kFailed;
   }
   RemovePortraits(game);
+  RemoveCs4Pack(game);
   DeleteFileW((bin + L"\\CS3FreeParty.log").c_str());
   DeleteFileW((bin + L"\\CS3FreeParty.old.log").c_str());
   DeleteFileW((bin + L"\\CS3FreeParty.running").c_str());
