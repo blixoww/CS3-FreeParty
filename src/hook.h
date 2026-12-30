@@ -22,8 +22,11 @@ bool InstallChatterHook();
 // Diagnostics: the game's internal debug messages (normally sent nowhere) go to the log.
 bool InstallGameDebugLog();
 
-// Characters to keep loaded on every map.
-void SetPreload(const game::Party& ids);
+// Characters to keep loaded on every map, and those of the story's party.
+void SetPreload(const game::Party& ids, const game::Party& story);
+
+// At the end of a scene the game puts away the party's models: the story's characters the mod keeps loaded too.
+bool InstallTidyHook();
 
 // The actor sync is running right now (on another thread, if the caller is not inside it).
 bool SyncRunning();
@@ -49,6 +52,11 @@ bool InstallCloseHook(void (*closing)());
 // script ran while a menu was showing characters, or the game changed their outfit. Without them
 // the battle would wait for an attack that never ends. Every tick, game thread.
 void RepairEnemyActors();
+
+// A model kept loaded by the mod, whose character is not in the party, must stay hidden: the game only puts
+// away the party's (a battle that begins while the formation is being changed left Rean walking on the spot).
+// Only call it outside events. Every tick, game thread.
+void PutAwayStrays(const game::Party& party);
 
 // If the controlled character is not one of the active members (first 4), hands control to
 // the first member, with the game's own ChangeLeader.

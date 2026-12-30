@@ -154,7 +154,7 @@ void UpdatePreload() {
       if (c.group != kGroupEnemy) preload.push_back(c.id);  // they come with the formation only (30 at most)
   for (auto id : g_snap.gameParty) preload.push_back(id);
   for (auto id : g_cfg.team) preload.push_back(id);
-  hook::SetPreload(Usable(preload));
+  hook::SetPreload(Usable(preload), Usable(g_snap.gameParty));
 }
 
 bool g_byStory = false;  // the pending Apply comes from the priority setting, not from a click
@@ -428,6 +428,7 @@ void Tick() {
 
   Heartbeat();
   FollowScenes();
+  if (g_snap.inGame && game::EventKind() == rules::kNone && g_savedLeader == 0xFFFF) hook::PutAwayStrays(game::ReadParty());
   FollowObjects();
   changed |= UpdateSnapshot();
   if (changed) NotifyUi();
@@ -606,6 +607,7 @@ DWORD WINAPI BootThread(LPVOID) {
     else Log("enemy animations unavailable: enemies turned off");
     hook::InstallCloseHook(&OnGameClosing);
     hook::InstallLeaderHook(&StoryLeader);
+    hook::InstallTidyHook();
     if (!menu::InstallHooks()) Log("menus: not all of them could be adapted");
     if (g_cfg.gameDebugLog) hook::InstallGameDebugLog();
     std::lock_guard<std::mutex> lock(g_mu);

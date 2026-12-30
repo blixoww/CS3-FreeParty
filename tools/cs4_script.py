@@ -48,6 +48,7 @@ def translate(op, r):
         if s in _SUB33: r[0] = _SUB33[s]
         elif s not in _SAME33: raise ValueError("33/%02x" % s)
         if s == 0x48: r = r[:2]
+        if s == 0x41 and r[2] == 0xFFF9: r[2] = 0xFFEA   # le 3 ne sait pas se tourner vers un groupe et ne bouge pas : centre de la scene
         if s == 0x52: r[2] = slot(r[2])
         if s == 0: r[3] &= 0xFF
     elif op == 0x32:

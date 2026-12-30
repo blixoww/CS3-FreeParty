@@ -28,6 +28,7 @@ using SyncFn = void (*)(void* field);
 SyncFn g_sync = nullptr;  // trampoline to the original
 std::mutex g_preloadMu;   // the game may load maps from another thread
 game::Party g_preload;
+game::Party g_storyParty;
 std::atomic<int> g_running{0};
 
 uint16_t IdOf(const uint8_t* actor) { return *reinterpret_cast<const uint16_t*>(actor + kActorCharId); }
@@ -55,6 +56,29 @@ void SyncHook(void* field) {
   if (s_lines++ < 2000)
     Log("actor sync (thread %lu): %u characters kept loaded, %d party models on the map", GetCurrentThreadId(),
         static_cast<unsigned>(extras.size()), game::PartyActorCount());
+}
+
+using TidyFn = void (*)(void* field);
+TidyFn g_tidy = nullptr;
+
+// Scenes end with it. It only knows the party's members: somebody of the story kept loaded while the player's
+// formation goes without them stayed where the scene had left them, walking on the spot.
+void TidyHook(void* field) {
+  game::Party story;
+  {
+    std::lock_guard<std::mutex> lock(g_preloadMu);
+    story = g_storyParty;
+  }
+  const auto actors = game::FieldActors();
+  story.erase(std::remove_if(story.begin(), story.end(),
+                             [&](uint16_t id) {
+                               return std::none_of(actors.begin(), actors.end(), [&](uint8_t* a) { return IdOf(a) == id; }) ||
+                                      std::any_of(actors.begin(), actors.end(), [&](uint8_t* a) { return IdOf(a) == id && a[kActorKind] != 1; });
+                             }),
+              story.end());
+  ++g_running;
+  game::WithPartyExtended(story, [&] { g_tidy(field); });
+  --g_running;
 }
 
 using StartMapFn = void* (*)(void* field);
@@ -153,6 +177,13 @@ bool InstallPartyActorHook() {
   return g_sync != nullptr;
 }
 
+bool InstallTidyHook() {
+  static const uint8_t kPrologue[16] = {0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x81, 0xD8, 0x08, 0x00, 0x00, 0x48, 0x8B, 0xF9};
+  if (!g_tidy)
+    g_tidy = reinterpret_cast<TidyFn>(patch::InstallHook(addr::kTidyParty, kPrologue, reinterpret_cast<void*>(&TidyHook), "party tidy hook"));
+  return g_tidy != nullptr;
+}
+
 bool InstallMapStartHook(void (*before)()) {
   g_beforeMap = before;
   static const uint8_t kPrologue[19] = {0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56,
@@ -198,9 +229,10 @@ bool InstallGameDebugLog() {
                             "game debug log") != nullptr;
 }
 
-void SetPreload(const game::Party& ids) {
+void SetPreload(const game::Party& ids, const game::Party& story) {
   std::lock_guard<std::mutex> lock(g_preloadMu);
   g_preload = ids;
+  g_storyParty = story;
 }
 
 bool SyncRunning() { return g_running != 0; }
@@ -287,6 +319,42 @@ void FlyEnemies(bool scene) {
     if (want) reinterpret_cast<void (*)(void*, const char*, bool)>(addr::kRunFunction)(a, "AniFly", true);
     Log("%s %s", e->name, want ? "floats" : "stays on the ground for the scene");
   }
+}
+
+void PutAwayStrays(const game::Party& party) {
+  constexpr float kHiddenHeight = 900.0f;  // hidden models are at 1000
+  constexpr DWORD kDelay = 1000;           // the game itself may be about to do it
+  struct Stray {
+    uint8_t* actor;
+    DWORD since;
+  };
+  static std::vector<Stray> s_seen;
+  auto* field = static_cast<uint8_t*>(game::FieldObject());
+  if (!g_sync || !field || party.empty() || SyncRunning() || game::MenuShowsActors() || game::InBattle()) {
+    s_seen.clear();
+    return;
+  }
+  auto* player = *reinterpret_cast<uint8_t**>(field + kFieldPlayer);
+  auto* camera = *reinterpret_cast<uint8_t**>(field + kFieldCamera);
+  auto* const* followers = reinterpret_cast<uint8_t**>(field + kFieldFollowers);
+  std::vector<Stray> now;
+  for (auto* a : game::FieldActors()) {
+    const uint16_t id = IdOf(a);
+    if (!player || a == player || a == camera || a[kActorKind] != 1 || id >= kMaxCharId || id == game::FieldLeader()) continue;
+    if (std::find(party.begin(), party.end(), id) != party.end() || std::find(followers, followers + 3, a) != followers + 3) continue;
+    const float* at = reinterpret_cast<const float*>(a + kActorPosition);
+    if (at[1] >= kHiddenHeight) continue;
+    Stray s{a, GetTickCount()};
+    for (const auto& old : s_seen)
+      if (old.actor == a) s = old;
+    if (GetTickCount() - s.since >= kDelay) {
+      Log("char %u was left on the map at (%.1f, %.1f, %.1f) without being in the party: put away", id, at[0], at[1], at[2]);
+      reinterpret_cast<void (*)(void*, void*)>(addr::kPutAway)(field, a);
+      continue;
+    }
+    now.push_back(s);
+  }
+  s_seen = std::move(now);
 }
 
 bool ChangeLeader(uint16_t id) {

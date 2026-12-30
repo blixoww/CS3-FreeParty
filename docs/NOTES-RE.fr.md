@@ -39,6 +39,12 @@ qui dit si un combat a lieu (0 = non, 1 à 11 = phases).
 type n'est pas 1 : le mod n'ajoute donc jamais un personnage que la scène a déjà posé sur la carte.
 Drapeau de jeu `0x309` levé : seul le meneur est créé.
 
+`0x1402CC730` range les modèles de l'équipe sauf le meneur (caché, à 1000 de hauteur) : appelée au chargement d'une
+carte et à la fin des scènes. Elle ne lit que la liste de l'équipe : le mod y ajoute l'équipe de l'histoire le temps
+de l'appel, sinon Rean, gardé chargé, restait là où la scène l'avait laissé.
+Rien ne range un personnage hors de l'équipe après un combat commencé pendant le changement de formation :
+`PutAwayStrays` le fait (`0x1402C2080`, terrain et modèle) au bout d'une seconde, hors événement, et le note dans le journal.
+
 **Scène en cours** : `+0x5A6C8` (u16), `0xFFFF` au repos. L'instruction de script `0x20` (« début »)
 y écrit le type de scène, `0x21` (« fin ») le remet à `0xFFFF`. Observé dans le jeu lancé, y compris
 pour un combat scénarisé, qui se déroule **à l'intérieur** de la scène. Comptage sur tous les
@@ -73,11 +79,19 @@ Rean en réserve, une scène montrait le premier de la formation. Pendant une sc
 temps de l'appel. Une carte chargée en pleine scène remet l'événement à `0xFFFF` un instant : le mod attend
 0,4 s avant de rendre la main.
 
+### Tutoriel du changement de mode (`btl0015`)
+
+Un ennemi ne peut pas mourir (`33 0B`, `0x100000`) tant que le drapeau `0x3C1` n'est pas levé, après le premier
+changement de mode. Sans personne à deux modes (`0x1403385F0`) parmi les 4 combattants, le mod lève `0x3BF` à `0x3C1`.
+
 ### Effets lancés par un script (`32 0C`)
 
 Drapeaux : 1 suit la position, 2 suit l'orientation, 4 et 8 les prennent seulement au départ ; sans os, ce
 sont celles du corps. `32 17 (perso, emplacement, portée)` ne règle que la **hauteur** du tir, pour le prochain
 effet s'il est dans cet emplacement ; tout effet créé l'annule (`0x1403DD246`).
+
+`33 3C (qui, vers, angle, durée)` tourne un combattant ; vers un groupe (`0xFFF9`, écrit dans le 4), il ne bouge pas.
+`0xFFEA` = centre de la scène, ce qu'utilisent les S-crafts du jeu.
 
 Registres d'un script (`0A`) : `[acteur+0xA50] + 0x34`, 32 fois u32 ; le jeu s'arrête au 11, le mod prend le 20.
 

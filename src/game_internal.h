@@ -45,6 +45,7 @@ constexpr uint32_t kFieldActorCount = 0xDD0;  // u32
 constexpr uint32_t kFieldActorList = 0xDD8;   // actor*[]
 constexpr uint32_t kFieldPlayer = 0x39F48;    // actor the player controls
 constexpr uint32_t kFieldCamera = 0x39F50;    // actor next to it (camera target)
+constexpr uint32_t kFieldFollowers = 0x39F58;  // 3 actors that walk behind the leader
 constexpr uint32_t kFieldLeaderId = 0x5A6A0;  // u16
 constexpr uint32_t kFieldEventKind = 0x5A6C8; // u16, kind of the running map event, 0xFFFF = none
 constexpr uint32_t kFieldBattle = 0x5A778;    // battle object: exists as long as the map does

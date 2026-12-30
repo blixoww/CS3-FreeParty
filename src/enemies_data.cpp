@@ -7384,7 +7384,7 @@ const Enemy kCs4Enemies[] = {
     {40, 144, "Osborne", "chr078", 16, 16, 16, 0, {80.0f, 7.0f, 5.5f, 5.5f, 5.5f},
      {1492, 1450, 645, 0x0C, 3.0f, 3, {"Sword of the Chancellor", "\303\211p\303\251e du Chancelier"}, {"The great sword of the Blood and Iron Chancellor.", "La grande \303\251p\303\251e du Chancelier de fer."}},
      kOsborneCs4Crafts, 6, &kOsborneCs4Order, kOsborneCs4Outfits, 1, kOsborneCs4Code, sizeof(kOsborneCs4Code), kOsborneCs4Jumps, 26, kOsborneCs4Funcs, 117, kOsborneCs4Clips, 42,
-     {79852, 79852}, {0xB242D60D1F4E7734ull, 0xB242D60D1F4E7734ull}, "C_CHR07G"},
+     {79852, 79852}, {0x7A02F44F649FE381ull, 0x7A02F44F649FE381ull}, "C_CHR07G"},
 };
 const size_t kCs4EnemyCount = sizeof(kCs4Enemies) / sizeof(kCs4Enemies[0]);
 

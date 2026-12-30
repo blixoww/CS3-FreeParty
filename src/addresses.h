@@ -16,6 +16,8 @@ constexpr uintptr_t kGameObjectPtr = 0x140C53290;  // global pointer to the game
 // --- party and field actors ---------------------------------------------------------------
 constexpr uintptr_t kIsInParty = 0x1403173F0;         // G, id (only checked: party layout)
 constexpr uintptr_t kSyncPartyActors = 0x1402CBD20;   // Field::SyncPartyActors() (hooked)
+constexpr uintptr_t kTidyParty = 0x1402CC730;         // Field: puts away every party model but the leader's (hooked)
+constexpr uintptr_t kPutAway = 0x1402C2080;           // (Field, actor): hides a party model, far above the map
 constexpr uintptr_t kReleaseCharacter = 0x1402CB8D0;  // Field::releaseCharacter(actor)
 constexpr uintptr_t kSetLeader = 0x1402B9CB0;         // Field, how, u16 id: every change of the controlled character (hooked)
 constexpr uintptr_t kChangeLeader = 0x1402CE950;      // Field::ChangeLeader(u16 id)
@@ -73,6 +75,8 @@ struct Signature {
 inline constexpr Signature kCode[] = {
     {kIsInParty, "\x44\x8B\x81\x20\xE2\x34\x00\x33\xC0\x45\x85\xC0\x74\x15", 14},  // [rcx+0x34E220]
     {kSyncPartyActors, "\x48\x8B\xC4\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xA8\x88\xFB\xFF\xFF", 19},
+    {kTidyParty, "\x40\x57\x48\x83\xEC\x20\x48\x8B\x81\xD8\x08\x00\x00\x48\x8B\xF9", 16},
+    {kPutAway, "\x40\x53\x48\x83\xEC\x30\x48\x8B\xDA\x41\xB0\x01\x48\x8B\xCB\xBA\x10\x00\x00\x00", 20},
     {kReleaseCharacter, "\x48\x85\xD2\x0F\x84\x0D\x03\x00\x00\x48\x8B\xC4\x55\x56\x57", 15},
     {kSetLeader, "\x40\x53\x55\x41\x54\x41\x57\x48\x81\xEC\xF8\x00\x00\x00", 14},
     {kChangeLeader, "\x66\x39\x91\xA0\xA6\x05\x00\x75\x0A\x48\x83\xB9\x48\x9F\x03\x00\x00", 17},
