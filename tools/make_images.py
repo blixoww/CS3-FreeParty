@@ -22,6 +22,8 @@ DRAWINGS = {
     "Campanella": ("campanella.png", 293, 187, 108),
     # Toval: Cold Steel II's site, cut out of its dark background and enlarged 3 times (tools/cut_toval.py).
     "Toval": ("toval.png", 578, 240, 255), "Vita": ("clotilde.png", 365, 124, 109),
+    # Wallace: Trails into Reverie's drawing, 356 x 748, enlarged 4 times by Real-ESRGAN (x4plus-anime).
+    "Wallace": ("wallace.png", 672, 228, 392),
 }
 
 
