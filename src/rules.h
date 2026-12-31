@@ -22,6 +22,14 @@ Party Sanitize(const Party& party);
 // True if party/reserve are consistent with what the mod would write.
 bool Consistent(const Party& party, const Party& reserve);
 
+// `members`: who can be controlled, `asked` among them, in the party's order. Who takes over when `asked` cannot:
+// the next one, or the one before if the next has control already. kNone = nobody else.
+uint16_t StandIn(const Party& members, uint16_t asked, uint16_t leader);
+
+// Which setting of the map's table of people is the current one: the last moment of the story reached, 0 = not there.
+// `moments` (`count` of them) are story flags, `settings` has one value for each.
+uint8_t SettingNow(const uint16_t* moments, size_t count, const uint8_t* settings, const uint8_t* storyFlags);
+
 // Same members, in any order.
 bool SameSet(Party a, Party b);
 

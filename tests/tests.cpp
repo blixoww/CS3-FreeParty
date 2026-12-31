@@ -76,9 +76,29 @@ static void Aim() {
   CHECK(!hiteffect::AimAt(me, 0, behind, angle, distance) && hiteffect::AimAt(me, 3.1f, behind, angle, distance));
   CHECK(hiteffect::AimAt(me, -3.1f, behind, angle, distance));  // across the turn of the angle
   CHECK(!hiteffect::AimAt(me, 0, remote, angle, distance));
+  CHECK(hiteffect::BreakForce(0, 3, 2) == 3 && hiteffect::BreakForce(1, 3, 2) == 3);  // a cracked pillar of Einhel Keep
+  CHECK(hiteffect::BreakForce(0, 1, 0) == 0);                                          // a switch: nothing asked, nothing changed
+  CHECK(hiteffect::BreakForce(3, 0, 0) == 3 && hiteffect::BreakForce(5, 3, 2) == 5);
+  CHECK(hiteffect::BreakForce(0, 1000, 2) == 0);  // cannot be broken
 }
 
 static void Scenes() {
+  // Somebody of the formation whom the story wants elsewhere on the map: who has control instead.
+  CHECK(rules::StandIn({0, 12, 10}, 12, 12) == 10 && rules::StandIn({12, 0, 10}, 12, 12) == 0 && rules::StandIn({0, 10, 12}, 12, 12) == 0);
+  CHECK(rules::StandIn({0, 12, 10}, 12, 0) == 10 && rules::StandIn({0, 12, 10}, 12, 10) == 0);  // the player's buttons, both ways
+  CHECK(rules::StandIn({0, 12}, 12, 0) == 0 && rules::StandIn({12}, 12, 12) == rules::kNone && rules::StandIn({0, 10}, 12, 0) == rules::kNone);
+  {
+    const uint16_t moments[] = {3, 9, 20};
+    const uint8_t settings[] = {1, 0, 4};
+    uint8_t flags[3] = {};
+    CHECK(rules::SettingNow(moments, 3, settings, flags) == 0);
+    flags[0] = 1 << 3;
+    CHECK(rules::SettingNow(moments, 3, settings, flags) == 1);
+    flags[1] = 1 << 1;
+    CHECK(rules::SettingNow(moments, 3, settings, flags) == 0);  // there earlier, gone now
+    flags[2] = 1 << 4;
+    CHECK(rules::SettingNow(moments, 3, settings, flags) == 4 && rules::SettingNow(moments, 0, settings, flags) == 0);
+  }
   CHECK(rules::IsScene(0, "EV_00_01_00") && rules::IsScene(0, "LP_switch_r") && rules::IsScene(10, "TK_Enter"));
   CHECK(rules::IsScene(21, "LP_FISHPOINT_00") && rules::IsScene(21, "LP_fishpoint01"));
   CHECK(!rules::IsScene(20, "LP_tbox") && !rules::IsScene(21, "LP_tbox") && !rules::IsScene(20, ""));

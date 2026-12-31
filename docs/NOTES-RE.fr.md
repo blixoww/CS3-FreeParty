@@ -43,7 +43,18 @@ Drapeau de jeu `0x309` levé : seul le meneur est créé.
 carte et à la fin des scènes. Elle ne lit que la liste de l'équipe : le mod y ajoute l'équipe de l'histoire le temps
 de l'appel, sinon Rean, gardé chargé, restait là où la scène l'avait laissé.
 Rien ne range un personnage hors de l'équipe après un combat commencé pendant le changement de formation :
-`PutAwayStrays` le fait (`0x1402C2080`, terrain et modèle) au bout d'une seconde, hors événement, et le note dans le journal.
+`PutAwayStrays` le fait (`0x1402C2080`, terrain et modèle), dans les 5 secondes qui suivent un combat et pour l'équipe de l'histoire seulement.
+
+**Personnages posés par la carte** : `Npc_Table`, instruction `0xAB` (`0x1402BDBD0`). Si le personnage a déjà un modèle
+(gardé chargé par le mod), le jeu le réutilise et son genre reste 1 : ne pas le ranger ni le libérer (Altina disparaissait du
+Derfflinger). On le reconnaît à `acteur+0x21C0` (u16, numéro de situation, non nul) ; `+0x21B2` est effacé par `AB 01`.
+Quelqu'un qui est dans l'équipe du moment n'est pas posé (`0x1403173F0`) : avec Altina dans la formation du joueur, celle de
+l'histoire manquait. `PlaceHook` la retire de la liste le temps de l'appel, si elle n'y est que par le choix du joueur ; si elle
+était dirigée, un autre membre prend le contrôle, et le lui rend sur une carte où elle n'a plus de place. Table : `F+0x5B308`,
++1 nombre de moments, +2 leurs drapeaux ; le dernier levé donne la colonne, 0 = absent. `AB 01` (fin, `0x1402CCE80`) libère ceux qui
+n'ont plus de place, mais seulement les modèles de genre 0 : `PeopleDoneHook` range les autres. `Reinit` relance cette table à la fin
+de chaque scène ; `KeepPeople` la relance (`0x1402CD480`) après un combat ou un changement de formation. La position vient
+ensuite de `<nom>_setting`. Les scènes, elles, placent leurs personnages elles-mêmes (`1D` puis `37`).
 
 **Scène en cours** : `+0x5A6C8` (u16), `0xFFFF` au repos. L'instruction de script `0x20` (« début »)
 y écrit le type de scène, `0x21` (« fin ») le remet à `0xFFFF`. Observé dans le jeu lancé, y compris
@@ -212,6 +223,13 @@ d'éléments `+0x30`, liste `+0x38`. Élément (0x270 octets) : `+0x34` bit 4 = 
 {nombre, clés de 0x30 octets} : taille `+0x128`, couleur `+0x148` ; fiche du coup `+0x228` {u16 forme, u16
 genre (1000 = chargé), 2 flottants, u32 drapeaux (0x80 = touche)}. Traitement : `0x1402B03F0`. Le chargeur
 (`0x1402962D0`) partage une copie par nom, majuscules comprises.
+
+### Obstacles à casser
+
+Instruction `54 14` : nom, fonction, puis des u16 dont les points de vie (`objet+0x6A8`) et le genre d'attaque demandé
+(`objet+0x6AE` : 1 tranchant, 2 contondant, 4 estoc, 8 perçant, 0 = tous). Force du coup = note de l'arme dans ce genre
+(objet `+0xB2`, 4 octets : tranchant, estoc, perçant, contondant) : B 1, A 2, S 3, sinon 0. Le coup : `0x1402CA280` (terrain,
+objet, force, position). Seuls les 41 piliers fissurés de `m0100` (Keep d'Einhel) demandent un genre : 2, 3 points.
 
 ### Objets à portée
 

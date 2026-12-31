@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <utility>
 
 #include "addresses.h"
 #include "enemies.h"
@@ -29,9 +30,50 @@ SyncFn g_sync = nullptr;  // trampoline to the original
 std::mutex g_preloadMu;   // the game may load maps from another thread
 game::Party g_preload;
 game::Party g_storyParty;
+game::Party g_mine;     // the player's formation, while it is the one in place
 std::atomic<int> g_running{0};
 
 uint16_t IdOf(const uint8_t* actor) { return *reinterpret_cast<const uint16_t*>(actor + kActorCharId); }
+
+constexpr float kHiddenHeight = 900.0f;  // hidden models are at 1000
+
+// Somebody to talk to: for them too the game uses the model already loaded for the party, and it stays one of these.
+bool PlacedByMap(const uint8_t* actor) {
+  return *reinterpret_cast<const uint16_t*>(actor + kActorSetting) && reinterpret_cast<const float*>(actor + kActorPosition)[1] < kHiddenHeight;
+}
+
+bool Has(const game::Party& ids, uint16_t id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); }
+
+uint8_t* ActorOf(uint16_t id) {
+  for (auto* a : game::FieldActors())
+    if (IdOf(a) == id) return a;
+  return nullptr;
+}
+
+// In the party because of the player only: the story counts on them being elsewhere.
+bool OnlyMine(uint16_t id) {
+  const game::Party party = game::ReadParty();
+  std::lock_guard<std::mutex> lock(g_preloadMu);
+  return !g_mine.empty() && !g_storyParty.empty() && party == g_mine && Has(party, id) && !Has(g_storyParty, id);
+}
+
+// The map's table of people has them; their script puts them at their place a moment later.
+bool HasPlace(const uint8_t* actor) { return *reinterpret_cast<const uint16_t*>(actor + kActorSetting) != 0; }
+
+// The map has given them a place although they are in the player's formation.
+bool OnTheirOwn(uint16_t id) {
+  const uint8_t* a = ActorOf(id);
+  return a && HasPlace(a) && OnlyMine(id);
+}
+
+// Who has control instead of `asked`, among the active members who are on the map and not on their own.
+uint16_t StandInFor(uint16_t asked) {
+  const game::Party party = game::ReadParty(), reserve = game::ReadReserve();
+  game::Party members;
+  for (size_t i = 0; i < party.size() && i < 4; ++i)
+    if (party[i] == asked || (!Has(reserve, party[i]) && ActorOf(party[i]) && !OnTheirOwn(party[i]))) members.push_back(party[i]);
+  return rules::StandIn(members, asked, game::FieldLeader());
+}
 
 void SyncHook(void* field) {
   game::Party extras;
@@ -69,17 +111,19 @@ void TidyHook(void* field) {
     std::lock_guard<std::mutex> lock(g_preloadMu);
     story = g_storyParty;
   }
-  const auto actors = game::FieldActors();
-  story.erase(std::remove_if(story.begin(), story.end(),
-                             [&](uint16_t id) {
-                               return std::none_of(actors.begin(), actors.end(), [&](uint8_t* a) { return IdOf(a) == id; }) ||
-                                      std::any_of(actors.begin(), actors.end(), [&](uint8_t* a) { return IdOf(a) == id && a[kActorKind] != 1; });
-                             }),
-              story.end());
+  game::Party all = game::ReadParty();
+  for (auto id : story)
+    if (const uint8_t* a = ActorOf(id); a && a[kActorKind] == 1 && !HasPlace(a) && !Has(all, id)) all.push_back(id);
+  all.erase(std::remove_if(all.begin(), all.end(), OnTheirOwn), all.end());
   ++g_running;
-  game::WithPartyExtended(story, [&] { g_tidy(field); });
+  game::WithPartyOnly(all, [&] { g_tidy(field); });
   --g_running;
 }
+
+std::mutex g_peopleMu;     // a map may be loading on another thread
+game::Party g_placing;     // placed since the table started
+game::Party g_wanting, g_people;  // those the story wants there, placed or not: for this table, for the last one
+int g_placedAgain = 0;     // times the mod asked for it on this map
 
 using StartMapFn = void* (*)(void* field);
 StartMapFn g_startMap = nullptr;
@@ -87,6 +131,13 @@ void (*g_beforeMap)() = nullptr;
 
 void* StartMapHook(void* field) {
   if (g_beforeMap) g_beforeMap();
+  {
+    std::lock_guard<std::mutex> lock(g_peopleMu);
+    g_people.clear();
+    g_wanting.clear();
+    g_placing.clear();
+    g_placedAgain = 0;
+  }
   return g_startMap(field);
 }
 
@@ -94,9 +145,22 @@ using SetLeaderFn = bool (*)(void* field, int how, uint16_t id);
 SetLeaderFn g_setLeader = nullptr;
 uint16_t (*g_story)(uint16_t leader) = nullptr;
 constexpr uint16_t kNobody = 0xFFFF;
+constexpr int kLoading = 0, kOnlyId = 3, kByScript = 4;  // how the controlled character changes; 1 = the player's buttons
+
+// Somebody the player controlled, who has their own place on this map, and who has control meanwhile.
+struct Waiting {
+  uint16_t id = kNobody, standIn = kNobody;
+};
+Waiting g_waiting;
 
 bool SetLeaderHook(void* field, int how, uint16_t id) {
-  constexpr int kOnlyId = 3, kByScript = 4;
+  if (how != kLoading && how != kOnlyId && OnTheirOwn(id)) {
+    const uint16_t other = StandInFor(id);
+    if (how == kByScript) g_waiting = {id, other == kNobody ? game::FieldLeader() : other};
+    if (other == kNobody || other == game::FieldLeader()) return false;
+    Log("%u has their own place on this map: control goes to %u", id, other);
+    id = other;
+  }
   if (!g_story || how == kOnlyId || g_story(id) == kNobody) return g_setLeader(field, how, id);
   bool changed = false;
   game::WithoutReserve([&] {
@@ -109,6 +173,66 @@ bool SetLeaderHook(void* field, int how, uint16_t id) {
     Log("scene: the game chose %u, control goes to the story's leader %u", now, game::FieldLeader());
   });
   return changed;
+}
+
+using PlaceFn = void (*)(uint8_t* people, uint16_t id, uint8_t mode, const uint8_t* settings);
+using PeopleDoneFn = void (*)(uint8_t* people);
+PlaceFn g_place = nullptr;
+PeopleDoneFn g_peopleDone = nullptr;
+
+void PlaceHook(uint8_t* people, uint16_t id, uint8_t mode, const uint8_t* settings) {
+  // `people`: +1 number of moments, +2 their story flags.
+  const bool there = id < kMaxCharId && rules::SettingNow(reinterpret_cast<const uint16_t*>(people + 2), people[1], settings, Obj() + kOffStoryFlags);
+  game::Party party = game::ReadParty();
+  const bool member = Has(party, id);
+  if (!there) return g_place(people, id, mode, settings);
+  {
+    std::lock_guard<std::mutex> lock(g_peopleMu);
+    g_wanting.push_back(id);
+  }
+  if (member && !OnlyMine(id)) return g_place(people, id, mode, settings);
+  if (member && game::ControlledCharId() == id) {
+    // Placing them would move the player there.
+    const uint16_t other = StandInFor(id);
+    if (other != kNobody && g_setLeader) g_setLeader(game::FieldObject(), kByScript, other);
+    if (game::ControlledCharId() == id) {
+      Log("the story wants %u at their own place, but nobody else can be controlled", id);
+      return g_place(people, id, mode, settings);
+    }
+    Log("the story wants %u at their own place: control goes to %u", id, other);
+    g_waiting = {id, other};
+  }
+  if (member) {
+    party.erase(std::remove(party.begin(), party.end(), id), party.end());
+    game::WithPartyOnly(party, [&] { g_place(people, id, mode, settings); });
+    Log("%u is in the formation and at the place the story gives them", id);
+  } else {
+    g_place(people, id, mode, settings);
+  }
+  std::lock_guard<std::mutex> lock(g_peopleMu);
+  g_placing.push_back(id);
+}
+
+// The game now releases those the table no longer has, but not the models kept loaded for the party.
+void PeopleDoneHook(uint8_t* people) {
+  g_peopleDone(people);
+  game::Party placed;
+  {
+    std::lock_guard<std::mutex> lock(g_peopleMu);
+    placed = std::exchange(g_placing, {});
+    g_people = std::exchange(g_wanting, {});
+  }
+  auto* field = static_cast<uint8_t*>(game::FieldObject());
+  if (!field) return;
+  auto* player = *reinterpret_cast<uint8_t**>(field + kFieldPlayer);
+  for (auto* a : game::FieldActors()) {
+    if (a[kActorKind] != 1 || Has(placed, IdOf(a)) || !HasPlace(a)) continue;
+    const bool visible = PlacedByMap(a);
+    *reinterpret_cast<uint16_t*>(a + kActorSetting) = 0;
+    if (!visible || a == player) continue;
+    reinterpret_cast<void (*)(void*, void*)>(addr::kPutAway)(field, a);
+    Log("the story no longer places %u here: put away", IdOf(a));
+  }
 }
 
 using CloseGameFn = int (*)(void* game);
@@ -184,6 +308,15 @@ bool InstallTidyHook() {
   return g_tidy != nullptr;
 }
 
+bool InstallPeopleHook() {
+  static const uint8_t kPlace[14] = {0x48, 0x8B, 0xC4, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57};
+  static const uint8_t kDone[14] = {0x33, 0xC0, 0xC6, 0x41, 0x01, 0x00, 0x48, 0x89, 0x41, 0x02, 0x48, 0x89, 0x41, 0x0A};
+  if (!g_place) g_place = reinterpret_cast<PlaceFn>(patch::InstallHook(addr::kPlacePerson, kPlace, reinterpret_cast<void*>(&PlaceHook), "people hook"));
+  if (!g_peopleDone)
+    g_peopleDone = reinterpret_cast<PeopleDoneFn>(patch::InstallHook(addr::kPeopleDone, kDone, reinterpret_cast<void*>(&PeopleDoneHook), "people done hook"));
+  return g_place && g_peopleDone;
+}
+
 bool InstallMapStartHook(void (*before)()) {
   g_beforeMap = before;
   static const uint8_t kPrologue[19] = {0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56,
@@ -229,10 +362,11 @@ bool InstallGameDebugLog() {
                             "game debug log") != nullptr;
 }
 
-void SetPreload(const game::Party& ids, const game::Party& story) {
+void SetPreload(const game::Party& ids, const game::Party& story, const game::Party& mine) {
   std::lock_guard<std::mutex> lock(g_preloadMu);
   g_preload = ids;
   g_storyParty = story;
+  g_mine = mine;
 }
 
 bool SyncRunning() { return g_running != 0; }
@@ -321,17 +455,29 @@ void FlyEnemies(bool scene) {
   }
 }
 
-void PutAwayStrays(const game::Party& party) {
-  constexpr float kHiddenHeight = 900.0f;  // hidden models are at 1000
+void PutAwayStrays(const game::Party& party, const game::Party& story) {
   constexpr DWORD kDelay = 1000;           // the game itself may be about to do it
+  constexpr DWORD kWatch = 5000;           // after a battle
   struct Stray {
     uint8_t* actor;
     DWORD since;
   };
   static std::vector<Stray> s_seen;
+  static bool s_fought = false;
+  static DWORD s_until = 0;  // 0 = not calm yet since the battle
   auto* field = static_cast<uint8_t*>(game::FieldObject());
-  if (!g_sync || !field || party.empty() || SyncRunning() || game::MenuShowsActors() || game::InBattle()) {
+  const bool battle = game::InBattle();
+  const uint16_t event = game::EventKind();
+  if (battle) s_fought = true;
+  else if (event == 0) s_fought = false;  // a scene: the game puts everybody away at its end
+  if (!s_fought || !g_sync || !field || party.empty() || battle || event != rules::kNone || SyncRunning() || game::MenuShowsActors()) {
     s_seen.clear();
+    s_until = 0;
+    return;
+  }
+  if (!s_until) s_until = (GetTickCount() + kWatch) | 1;
+  if (static_cast<LONG>(GetTickCount() - s_until) >= 0) {
+    s_fought = false;
     return;
   }
   auto* player = *reinterpret_cast<uint8_t**>(field + kFieldPlayer);
@@ -342,6 +488,7 @@ void PutAwayStrays(const game::Party& party) {
     const uint16_t id = IdOf(a);
     if (!player || a == player || a == camera || a[kActorKind] != 1 || id >= kMaxCharId || id == game::FieldLeader()) continue;
     if (std::find(party.begin(), party.end(), id) != party.end() || std::find(followers, followers + 3, a) != followers + 3) continue;
+    if (std::find(story.begin(), story.end(), id) == story.end() || PlacedByMap(a)) continue;
     const float* at = reinterpret_cast<const float*>(a + kActorPosition);
     if (at[1] >= kHiddenHeight) continue;
     Stray s{a, GetTickCount()};
@@ -355,6 +502,51 @@ void PutAwayStrays(const game::Party& party) {
     now.push_back(s);
   }
   s_seen = std::move(now);
+}
+
+void KeepPeople() {
+  constexpr DWORD kCalm = 700;  // the game itself may be about to do it
+  constexpr int kTries = 5;     // on one map, battles aside
+  static DWORD s_calmSince = 0;
+  static bool s_fought = false;
+  auto* field = static_cast<uint8_t*>(game::FieldObject());
+  const bool battle = game::InBattle();
+  s_fought |= battle;
+  if (!g_place || !g_peopleDone || !field || battle || game::EventKind() != rules::kNone || SyncRunning() || game::MenuShowsActors() ||
+      !game::SyncAllowed() || !*reinterpret_cast<uint8_t**>(field + kFieldPlayer)) {
+    s_calmSince = 0;
+    return;
+  }
+  const DWORD now = GetTickCount();
+  if (!s_calmSince) s_calmSince = now | 1;
+  if (now - s_calmSince < kCalm) return;
+
+  game::Party people;
+  {
+    std::lock_guard<std::mutex> lock(g_peopleMu);
+    people = g_people;
+  }
+  bool any = false, away = false;
+  for (auto id : people)
+    if (OnlyMine(id)) {
+      const uint8_t* a = ActorOf(id);
+      any = true;
+      away |= !a || !PlacedByMap(a);
+    }
+  const bool fought = std::exchange(s_fought, false);  // a battle uses their model, and leaves it anywhere
+  if (any && (fought || (away && g_placedAgain < kTries))) {
+    if (!fought) ++g_placedAgain;
+    Log("somebody of the formation must be at the place the story gives them: the map places its people again");
+    s_calmSince = 0;
+    reinterpret_cast<void (*)(void*)>(addr::kPlacePeople)(field);
+    return;
+  }
+  if (g_waiting.id == kNobody || OnTheirOwn(g_waiting.id)) return;
+  const Waiting w = std::exchange(g_waiting, Waiting{});
+  const game::Party party = game::ReadParty();
+  const auto at = std::find(party.begin(), party.end(), w.id);
+  if (game::FieldLeader() != w.standIn || at == party.end() || at - party.begin() >= 4) return;  // the player chose somebody else since
+  if (ChangeLeader(w.id)) Log("control back to %u", w.id);
 }
 
 bool ChangeLeader(uint16_t id) {
@@ -389,7 +581,7 @@ int ReleaseActorsExcept(const game::Party& keep) {
     if (a == player || a == camera || a[kActorKind] != 1) continue;
     const uint16_t id = IdOf(a);
     if (id >= kMaxCharId || id == leader) continue;
-    if (std::find(keep.begin(), keep.end(), id) == keep.end()) victims.push_back(a);
+    if (std::find(keep.begin(), keep.end(), id) == keep.end() && !PlacedByMap(a)) victims.push_back(a);
   }
   int released = 0;
   for (auto* a : victims) {

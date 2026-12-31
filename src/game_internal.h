@@ -83,10 +83,15 @@ constexpr uint32_t kActorAttached = 0x828;   // u32: models attached to it (weap
 constexpr uint32_t kActorEffects = 0x940;    // effects loaded by its script, by number from kActorFirstEffect
 constexpr uint32_t kActorFirstEffect = 128, kActorEffectCount = 32;
 constexpr uint32_t kHitEffectId = 157;       // HIT in tools/enemy_anim.py; the charged one follows
+constexpr uint32_t kActorSetting = 0x21C0;   // u16: not 0 = the map's table of people has placed them there (0x1402BDBD0)
 constexpr uint32_t kActorPosition = 0x364;   // 3 floats
 constexpr uint32_t kActorVisible = 0x610;    // float: 1 = fully drawn; the game offers no object below that
 constexpr uint32_t kActorState = 0x1A54;     // u16: 0x64 running, 0x66 attacking, 0x67 putting the weapon away
 constexpr uint32_t kMaxActors = 0x400;
+
+// --- object of the map a field attack can break ---
+constexpr uint32_t kBreakHealth = 0x6A8;  // u16: 0 = breaks at the first blow, 1000 and more = never
+constexpr uint32_t kBreakKinds = 0x6AE;   // u16: attack it asks for: 1 slash, 2 strike, 4 thrust, 8 pierce; 0 = any
 
 constexpr uint16_t kEmptySlot = 9999;
 constexpr uint16_t kMaxCharId = rules::kMaxCharId;

@@ -22,8 +22,17 @@ bool InstallChatterHook();
 // Diagnostics: the game's internal debug messages (normally sent nowhere) go to the log.
 bool InstallGameDebugLog();
 
-// Characters to keep loaded on every map, and those of the story's party.
-void SetPreload(const game::Party& ids, const game::Party& story);
+// Characters to keep loaded on every map, those of the story's party, and the player's formation while it is in
+// place (empty otherwise).
+void SetPreload(const game::Party& ids, const game::Party& story, const game::Party& mine);
+
+// The game does not place on the map somebody who is in the party: with Altina in the player's formation, the story's
+// Altina was not there to talk to. With this hook she is, and somebody else has control on that map.
+bool InstallPeopleHook();
+
+// Places them again when the game has put them away (battle, formation changed), and gives control back once the
+// story no longer needs them there. Every tick, game thread, outside scenes.
+void KeepPeople();
 
 // At the end of a scene the game puts away the party's models: the story's characters the mod keeps loaded too.
 bool InstallTidyHook();
@@ -53,10 +62,10 @@ bool InstallCloseHook(void (*closing)());
 // the battle would wait for an attack that never ends. Every tick, game thread.
 void RepairEnemyActors();
 
-// A model kept loaded by the mod, whose character is not in the party, must stay hidden: the game only puts
-// away the party's (a battle that begins while the formation is being changed left Rean walking on the spot).
-// Only call it outside events. Every tick, game thread.
-void PutAwayStrays(const game::Party& party);
+// Somebody of the story's party that the player's formation goes without must stay hidden, but the game only puts
+// away the party's: a battle that begins while the formation is being changed left Rean walking on the spot.
+// Only after a battle, and never people the map itself has placed. Every tick, game thread.
+void PutAwayStrays(const game::Party& party, const game::Party& story);
 
 // If the controlled character is not one of the active members (first 4), hands control to
 // the first member, with the game's own ChangeLeader.
@@ -65,8 +74,8 @@ bool EnsureLeaderInParty(const game::Party& party);
 // Hands field control to character `id`, which must have a model on the map.
 bool ChangeLeader(uint16_t id);
 
-// Releases the party models of characters not in `keep`. Never touches scene models, the
-// controlled character or the camera target. Returns the count.
+// Releases the party models of characters not in `keep`. Never touches scene models, people the map has
+// placed, the controlled character or the camera target. Returns the count.
 int ReleaseActorsExcept(const game::Party& keep);
 
 }  // namespace hook

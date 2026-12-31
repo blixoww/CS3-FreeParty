@@ -7,6 +7,7 @@
 #include "game.h"
 #include "game_internal.h"
 #include "log.h"
+#include "patch.h"
 
 namespace hiteffect {
 namespace {
@@ -78,6 +79,39 @@ void Update() {
       if (auto* effect = At<uint8_t*>(a, kActorEffects + (id - kActorFirstEffect) * sizeof(void*)))
         if (Dress(effect) == Result::kDressed) Log("field attack of %s: %s blow ready", e->name, id == kHitEffectId ? "normal" : "charged");
   }
+}
+
+uint16_t BreakForce(uint16_t force, uint16_t health, uint16_t kinds) {
+  constexpr uint16_t kNever = 1000;
+  return kinds & 0xF && health < kNever && force < health ? health : force;
+}
+
+namespace {
+
+using HitBreakableFn = uint64_t (*)(uint8_t* field, uint8_t* object, uint16_t force, float* at);
+HitBreakableFn g_hitBreakable = nullptr;
+
+// Only called by the field attack of the controlled character (0x1402B03F0).
+uint64_t HitBreakableHook(uint8_t* field, uint8_t* object, uint16_t force, float* at) {
+  using namespace game::detail;
+  auto* player = *reinterpret_cast<uint8_t**>(field + kFieldPlayer);
+  const auto* e = player ? enemies::Find(At<uint16_t>(player, kActorCharId)) : nullptr;
+  if (e) {
+    const uint16_t health = At<uint16_t>(object, kBreakHealth), kinds = At<uint16_t>(object, kBreakKinds);
+    const uint16_t now = BreakForce(force, health, kinds);
+    if (now != force) Log("%s breaks an obstacle: force %u instead of %u (kind of attack asked %u)", e->name, now, force, kinds);
+    force = now;
+  }
+  return g_hitBreakable(field, object, force, at);
+}
+
+}  // namespace
+
+bool InstallBreakHook() {
+  static const uint8_t kPrologue[18] = {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x18, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57};
+  if (!g_hitBreakable)
+    g_hitBreakable = reinterpret_cast<HitBreakableFn>(patch::InstallHook(addr::kHitBreakable, kPrologue, reinterpret_cast<void*>(&HitBreakableHook), "obstacle hook"));
+  return g_hitBreakable != nullptr;
 }
 
 bool AimAt(const float* from, float yaw, const float* to, float& angle, float& distance) {

@@ -39,6 +39,21 @@ bool SameSet(Party a, Party b) {
   return a == b;
 }
 
+uint16_t StandIn(const Party& members, uint16_t asked, uint16_t leader) {
+  const auto at = std::find(members.begin(), members.end(), asked);
+  const size_t n = members.size();
+  if (at == members.end() || n < 2) return kNone;
+  const size_t i = static_cast<size_t>(at - members.begin());
+  const uint16_t next = members[(i + 1) % n];
+  return next == leader ? members[(i + n - 1) % n] : next;
+}
+
+uint8_t SettingNow(const uint16_t* moments, size_t count, const uint8_t* settings, const uint8_t* storyFlags) {
+  while (count--)
+    if (storyFlags[moments[count] / 8] >> (moments[count] % 8) & 1) return settings[count];
+  return 0;
+}
+
 bool IsScene(uint16_t eventKind, const char* function) {
   if (eventKind == kObject || eventKind == kObjectOpen) return !_strnicmp(function, "LP_fishpoint", 12);
   return eventKind != kNone && (eventKind == 0 || eventKind >= 10);
