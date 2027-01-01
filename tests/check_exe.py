@@ -86,5 +86,9 @@ for i, name, w, a, bo, mq, mq2, s, o, q in rows:
     for m in () if enemy else (int(s), int(o)):
         if m and (m not in magic or struct.unpack_from('<H', magic[m], 2)[0] != int(i)): gone.append(m)
     if gone or owner != int(i): bad += 1; print('BAD', name, gone, 'weapon owner', owner)
+names = {k: int(v) for k, v in re.findall(r'(k\w+) = (6\d\d)', c)}
+for i, *pair in re.findall(r'\{(\d+), (k[A-Z]\w+), (k[A-Z]\w+)\}', c):  # accessories: the three of each family exist, for anybody
+    for x in (names[f] + tier for f in pair for tier in range(3)):
+        if x not in items or struct.unpack_from('<H', items[x], 2)[0] != 0xFFFF: bad += 1; print('BAD accessory', i, x)
 print(len(rows), 'characters checked'); bad += len(rows) != 41
 print('OK' if not bad else f'{bad} PROBLEMS'); sys.exit(bool(bad))

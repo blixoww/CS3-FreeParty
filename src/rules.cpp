@@ -83,6 +83,10 @@ int MasterQuartzLevel(int level) {
   return level >= 52 ? 7 : level >= 45 ? 6 : level >= 35 ? 5 : level >= 25 ? 4 : level >= 15 ? 3 : 2;
 }
 
+uint16_t Accessory(uint16_t family, int level) {
+  return static_cast<uint16_t>(family + (level >= kLateLevel ? 2 : level >= 35 ? 1 : 0));
+}
+
 std::vector<uint16_t> SecondQuartzOrder(uint16_t sheet) {
   static const uint16_t kProtection[] = {3208, 3210, 3203, 3214};
   static const uint16_t kArts[] = {3223, 3215, 3221, 3212, 3225};

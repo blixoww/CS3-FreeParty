@@ -47,6 +47,10 @@ int FacesWidth(size_t fighting, size_t reserve, size_t others, int space);
 // Level a master quartz must have when somebody of this level brings it.
 int MasterQuartzLevel(int level);
 
+// Accessory of a family for somebody of this level: pendulum, emblem, then the gem the shops of the last chapter sell.
+constexpr int kLateLevel = 53;
+uint16_t Accessory(uint16_t family, int level);
+
 // Second master quartz to try for somebody, the one of their sheet first: then protection from ailments, from
 // death, from magic, then what suits their attacks. All 28, since each is lent to one person only.
 std::vector<uint16_t> SecondQuartzOrder(uint16_t sheet);

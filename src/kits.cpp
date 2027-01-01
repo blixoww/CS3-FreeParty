@@ -5,6 +5,7 @@
 #include "game.h"
 #include "game_internal.h"
 #include "log.h"
+#include "rules.h"
 
 namespace game {
 using namespace detail;
@@ -57,7 +58,8 @@ bool GiveAndEquip(uint16_t id, uint16_t item, size_t slot) {
   if (item == 0xFFFF || Equip(id)[slot] != kEmptySlot) return false;
   AddItem(item);
   using Fn = uint8_t (*)(void*, uint16_t, uint16_t, uint16_t);
-  if (At<Fn>(addr::kEquip)(Inv(), id, item, 0xFF)) return true;
+  // The place is given: from the item alone the game always takes the first of the two for an accessory.
+  if (At<Fn>(addr::kEquip)(Inv(), id, item, static_cast<uint16_t>(slot))) return true;
   Log("kit: char %u cannot wear item %u (left in the bag)", id, item);
   return false;
 }
@@ -100,9 +102,6 @@ bool Worn(uint16_t item, uint16_t slot) {
     if (Orb(id)[slot] == item) return true;
   return false;
 }
-
-// Level of the characters when the shops of the last chapter sell the armor of the late kits.
-constexpr uint16_t kLateLevel = 53;
 
 // A master quartz keeps its level whoever wears it, and a new one starts at 1. The story's are at 5 or 6 when
 // their owners are at 45, at 7 from 52 on.
@@ -157,6 +156,31 @@ int FillOrbment(const CharInfo& c) {
   return quartz;
 }
 
+// Replaces the quartz of `list` that `id` still wears. Returns how many.
+template <size_t N>
+int Exchange(uint16_t id, const BetterQuartz (&list)[N]) {
+  uint16_t* orb = Orb(id);
+  int changed = 0;
+  for (const auto& b : list)
+    for (uint16_t slot = 2; b.id == id && slot < 9; ++slot) {
+      if (orb[slot] != b.before) continue;
+      orb[slot] = kEmptySlot;  // exchanged: the game would put the old one in the bag
+      if (GiveQuartz(id, b.after, slot)) ++changed;
+      else orb[slot] = b.before;
+      break;
+    }
+  return changed;
+}
+
+// The two accessories of the sheet, in the places still empty. Returns how many.
+int GiveAccessories(uint16_t id) {
+  int given = 0;
+  for (const auto& a : kAccessories)
+    if (a.id == id)
+      given = GiveAndEquip(id, rules::Accessory(a.first, Level(id)), 3) + GiveAndEquip(id, rules::Accessory(a.second, Level(id)), 4);
+  return given;
+}
+
 }  // namespace
 
 uint16_t Level(uint16_t id) {
@@ -191,7 +215,7 @@ bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level) {
 
   GiveAndEquip(id, kit.weapon, 0);
   const auto* e = enemies::Find(id);
-  const bool late = e && Level(id) >= kLateLevel;
+  const bool late = e && Level(id) >= rules::kLateLevel;
   GiveAndEquip(id, late ? (e->female ? 421 : 420) : kit.armor, 1);
   GiveAndEquip(id, late ? (e->female ? 521 : 520) : kit.boots, 2);
 
@@ -199,6 +223,7 @@ bool GiveStarterKit(uint16_t id, const Kit& kit, uint16_t level) {
   if (GiveQuartz(id, kit.masterQuartz, 0) && e) RaiseMasterQuartz(kit.masterQuartz, Level(id));
   const int quartz = FillOrbment(*c);
   if (c->group == kGroupEnemy) OpenQuartzSlots(id), GiveSubMaster(*c), MarkQuartzGiven(id), MarkQuartzGiven(id, kBetterMarksSlot);
+  if (c->group == kGroupEnemy && MarkQuartzGiven(id, kHealingMarksSlot)) GiveAccessories(id);
   if (c->group == kGroupEnemy && SlotLevels(id)[1]) MarkQuartzGiven(id, kSecondMarksSlot);
 
   // Crafts: those of their level, then the S-craft and the brave order the story teaches apart.
@@ -235,19 +260,18 @@ void FillEmptyOrbment(uint16_t id) {
 
 void ImproveQuartz(uint16_t id) {
   if (!enemies::Find(id) || !Ready() || NeverSetUp(id) || !MarkQuartzGiven(id, kBetterMarksSlot)) return;
-  uint16_t* orb = Orb(id);
-  int changed = 0;
-  for (const auto& b : kBetterQuartz)
-    for (uint16_t slot = 2; b.id == id && slot < 9; ++slot) {
-      if (orb[slot] != b.before) continue;
-      orb[slot] = kEmptySlot;  // exchanged: the game would put the old one in the bag
-      if (GiveQuartz(id, b.after, slot)) ++changed;
-      else orb[slot] = b.before;
-      break;
-    }
+  const int changed = Exchange(id, kBetterQuartz);
   if (!changed) return;
   UpdateStats(id);
   Log("char %u: %d quartz replaced by better ones", id, changed);
+}
+
+void GiveHealing(uint16_t id) {
+  if (!enemies::Find(id) || !Ready() || NeverSetUp(id) || !MarkQuartzGiven(id, kHealingMarksSlot)) return;
+  const int changed = Exchange(id, kHealingQuartz);
+  const int accessories = GiveAccessories(id);
+  UpdateStats(id);
+  Log("char %u: %d healing quartz and %d accessories given", id, changed, accessories);
 }
 
 void CompleteSecondQuartz(uint16_t id) {

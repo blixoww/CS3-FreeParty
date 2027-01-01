@@ -267,7 +267,7 @@ CS4 = [
    effects=[fx(130, "atk045_1")], hit=Hit(750, 1400, eff(130, 3)),
    weapon=(1332, 610, 0x0C, 4.0, 3, "Azure Fan", "Éventail d'azur", "The fan of the Azure Abyss, sharper than any blade.", "L'éventail de l'Abysse azur, plus tranchant qu'une lame."),
    female=1, kit=(414, 514, 3225, 3223), quartz=(3599, 3598, 3521, 3558, 3481, 3580, 3583),
-   order=O(ATTACK, 100, 8, 5, "Azure Feathers", "Plumes d'azur", "The Azure Abyss spreads her wings.", "L'Abysse azur déploie ses ailes.", []),
+   order=O(GUARD, 40, 6, 4, "Azure Feathers", "Plumes d'azur", "The Azure Abyss spreads her wings over her allies.", "L'Abysse azur étend ses ailes sur ses alliés.", [(HP, 30, 0, 0)]),
    crafts=[
    C(2103, "AniBtlCraft00", "Dancing Blades", "Danse des lames", 0x0E, 6, 5, [P(130)], 40, "A dance of blades that slices everything around.", "Une danse de lames qui taille tout sur son passage.", 0, 25, 25),
    C(2103, "AniBtlCraft01", "Frozen Prison", "Prison de glace", 0x0E, 6, 5, [M(140), (FREEZE, 100, 2, 0)], 60, "Locks the area in otherworldly ice.", "Emprisonne la zone dans une glace d'un autre monde.", 150, YES),

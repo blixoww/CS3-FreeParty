@@ -58,6 +58,14 @@ n'a aucun des sept quartz (versions d'avant), les reçoit une seule fois : la ma
 Les lui enlever n'en fait donc pas revenir d'autres. Les quartz changés dans une version suivante (`kBetterQuartz`) remplacent
 les anciens une fois, seulement là où l'ancien est encore posé.
 
+**Soins** : Vita, Campanella et Ennea ont un soin de zone (Souffle sacré), Toval ranime (Athélas), Siegfried, Rufus, Rutger, Ines
+et Randy soignent une personne (Larmal). Les quartz maîtres d'Osborne (Bague du séraphin, 400 PE), de Wallace et de
+Duvalie en apprennent aussi, et Victor a le Quartz de Sennin.
+
+**Accessoires** : deux par personnage (`kAccessories`), chacun contre trois altérations. Le modèle suit le niveau : pendule, emblème à
+partir de 35, pierre à partir de 53. Un personnage déjà venu reçoit son quartz de soin et ses accessoires une seule fois :
+le quartz remplace celui de l'ancienne fiche s'il est encore posé, les accessoires ne vont que dans les places vides.
+
 Le quartz maître secondaire arrive quand l'histoire a ouvert cet emplacement à Rean. Règles du jeu : seul son
 premier pouvoir agit, et un même quartz maître n'est le secondaire que d'une personne. S'il est déjà pris, le mod en
 choisit un autre parmi les 28 du jeu (`SecondQuartzOrder`) : d'abord les protections, puis ceux qui vont au style du
@@ -68,18 +76,18 @@ Le nom anglais est entre parenthèses quand il n'est pas le même. Les « Quartz
 
 | Personnage | Quartz maître | Secondaire | Quartz |
 |---|---|---|---|
-| Siegfried | Obscurité (Gloom) | Thor | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Action 3, Précision 3 (Hit 3), Déplacement 3 (Move 3), Tourbillon ombre (Umbral Gyre), PV 3 (HP 3) |
+| Siegfried | Obscurité (Gloom) | Thor | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Action 3, Précision 3 (Hit 3), Déplacement 3 (Move 3), Tourbillon ombre (Umbral Gyre), Larmal SR (Tearal SR) |
 | Victor | Obéron | Chevalier | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Quartz de Skanda (Skanda Gem), Précision 3 (Hit 3), Quartz d'Acala (Acala Gem), Rage, Quartz de Sennin (Sennin Gem) |
-| Rufus | Beowulf | Dunamis | Attaque 3 (Attack 3), Quartz d'Odin (Odin Gem), Quartz de Skanda (Skanda Gem), Bouclier 3 (Shield 3), Esquive 3 (Evade 3), Force sainte SR (Saintly Force SR), Tourbillon lunaire (Lunar Gyre) |
-| Rutger | Minotaure (Minotauros) | Regulus | Quartz de Mars (Mars Gem), Destruction 3 (Break 3), Quartz de Rakan (Rakan Gem), Domination, PV 3 (HP 3), Entrave 3 (Impede 3), Quartz de Skanda (Skanda Gem) |
+| Rufus | Beowulf | Dunamis | Attaque 3 (Attack 3), Quartz d'Odin (Odin Gem), Quartz de Skanda (Skanda Gem), Bouclier 3 (Shield 3), Esquive 3 (Evade 3), Larmal SR (Tearal SR), Tourbillon lunaire (Lunar Gyre) |
+| Rutger | Minotaure (Minotauros) | Regulus | Quartz de Mars (Mars Gem), Destruction 3 (Break 3), Quartz de Rakan (Rakan Gem), Domination, Larmal SR (Tearal SR), Entrave 3 (Impede 3), Quartz de Skanda (Skanda Gem) |
 | Shirley | Chevalier | Scorpio | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Suzaku, PV 3 (HP 3), Déplacement 3 (Move 3), Fortifiant (Invigorate), Action 3 |
 | Duvalie | Sirius | Tempête (Tempest) | Esquive 3 (Evade 3), Quartz de Skanda (Skanda Gem), Déplacement 3 (Move 3), Attaque 3 (Attack 3), Précision 3 (Hit 3), Rage, Coup fatal 3 (Strike 3) |
 | McBurn | Pandora | Beowulf | Quartz de Fenrir (Fenrir Gem), Quartz d'Odin (Odin Gem), Quartz de Vulcain (Vulcan Gem), Quartz de Diabolos (Diabolos Gem), Quartz d'Hadès (Hades Gem), Cloche du bûcher (Pyre Bell), Quartz des cieux (Deus Gem) |
 | Arianrhod | Gungnir | Minotaure (Minotauros) | Quartz de Mars (Mars Gem), Quartz d'Acala (Acala Gem), Quartz septuple (Sevenfold Gem), Quartz de Zeus (Zeus Gem), Quartz de Skanda (Skanda Gem), Tourbillon solaire (Solar Gyre), Domination |
-| Ines | Aegis | Gardien (Keeper) | Défense 3, PV 3 (HP 3), Quartz de Rakan (Rakan Gem), Attaque 3 (Attack 3), Bouclier 3 (Shield 3), Bouclier impénétrable (Impenetrable Shield), Entrave 3 (Impede 3) |
-| Ennea | Katze | Zéphyr | Précision 3 (Hit 3), Mental 3 (Mind 3), Attaque 3 (Attack 3), Action 3, Lame pétrifi. III (Petrify III), Diminution PE 3 (EP Cut 3), Chronotransmission SR (Chrono Drive SR) |
+| Ines | Aegis | Gardien (Keeper) | Défense 3, Larmal SR (Tearal SR), Quartz de Rakan (Rakan Gem), Attaque 3 (Attack 3), Bouclier 3 (Shield 3), Bouclier impénétrable (Impenetrable Shield), Entrave 3 (Impede 3) |
+| Ennea | Katze | Zéphyr | Précision 3 (Hit 3), Mental 3 (Mind 3), Attaque 3 (Attack 3), Action 3, Lame pétrifi. III (Petrify III), Diminution PE 3 (EP Cut 3), Souffle sacré SR (Holy Breath SR) |
 | Wallace | Tempête (Tempest) | Skuld | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Action 3, PV 3 (HP 3), Esquive 3 (Evade 3), Destruction 3 (Break 3), Entrave 3 (Impede 3) |
-| Campanella | Kaléido | Titania | Mental 3 (Mind 3), Cloche astrale (Astral Bell), Quartz de Diabolos (Diabolos Gem), Diminution PE 3 (EP Cut 3), Esquive 3 (Evade 3), Loup Albion SR (Albion Wolf SR), Chronorupture SR (Chrono Break SR) |
+| Campanella | Kaléido | Titania | Mental 3 (Mind 3), Cloche astrale (Astral Bell), Quartz de Diabolos (Diabolos Gem), Diminution PE 3 (EP Cut 3), Esquive 3 (Evade 3), Loup Albion SR (Albion Wolf SR), Souffle sacré SR (Holy Breath SR) |
 
 | Personnage | Arme | Protection | Bottes | Tenue ajoutée |
 |---|---|---|---|---|
@@ -95,6 +103,16 @@ Le nom anglais est entre parenthèses quand il n'est pas le même. Les « Quartz
 | Ennea | Arc enchanté (Bow of Magic) | Manteau violet (Viola Mantle) | Plume noble (Noble Feather) | - |
 | Wallace | Tourbillon noir (Black Whirlwind) | Manteau marin (Navy Cross) | Bottes artisanales (Craft Boots) | Uniforme brûlé (Burnt Uniform) |
 | Campanella | Clochette du Bouffon (Fool's Bell) | Toge ancienne (Elder Robe) | Lune Strega (Nomad Boots) | Uniforme de contrôleur (Conductor's Uniform) |
+
+| Personnages | Accessoires à partir du niveau 53 |
+|---|---|
+| Siegfried, Randy | Rouge passion (Passionate Rouge), Ombre abyssale (Abyss Shadow) |
+| Victor, Duvalie, Ennea | Ocre profond (Deep Ocher), Rouge passion (Passionate Rouge) |
+| Rufus | Conifère (Evergreen), Ombre abyssale (Abyss Shadow) |
+| Rutger, Shirley | Rouge passion (Passionate Rouge), Conifère (Evergreen) |
+| McBurn, Arianrhod, Osborne | Ocre profond (Deep Ocher), Conifère (Evergreen) |
+| Ines, Wallace, Campanella, Vita | Ocre profond (Deep Ocher), Ombre abyssale (Abyss Shadow) |
+| Toval | Ocre profond (Deep Ocher), Bleu silence (Still Blue) |
 
 Protection et bottes : celles de la première venue. À partir du niveau 53, ce sont Blouson doré (Gold Jacket) et Cuir doré (Gold Leather), ou pour les femmes Toge argentée (Silver Robe) et Talons en argent (Silver Heel).
 

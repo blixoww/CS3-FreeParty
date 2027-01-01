@@ -49,6 +49,18 @@ static void Rules() {
     for (const auto& q : c->quartz) before += q.item == b.before, after += q.item == b.after;
     CHECK(c->group == kGroupEnemy && before == 0 && after == 1);
   }
+  for (const auto& b : kHealingQuartz) {
+    const CharInfo* c = FindChar(b.id);
+    int before = 0, after = 0;
+    for (const auto& q : c->quartz) before += q.item == b.before, after += q.item == b.after;
+    CHECK(c->group == kGroupEnemy && before == 0 && after == 1);
+  }
+  // Accessories: two of different families for each enemy, better with the level.
+  std::set<uint16_t> dressed;
+  for (const auto& a : kAccessories)
+    CHECK(FindChar(a.id)->group == kGroupEnemy && dressed.insert(a.id).second && a.first != a.second);
+  CHECK(dressed.size() == 16);
+  CHECK(rules::Accessory(kOcher, 10) == 635 && rules::Accessory(kOcher, 35) == 636 && rules::Accessory(kDark, 53) == 649);
   // Second master quartz: the 28 of the game, each once; all the enemies who fit beside 14 already lent get one.
   std::set<uint16_t> lent = {3200, 3201, 3202, 3203, 3205, 3206, 3208, 3209, 3211, 3212, 3213, 3215, 3222, 3227};
   int served = 0;

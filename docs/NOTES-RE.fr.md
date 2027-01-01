@@ -124,7 +124,7 @@ Quartz maître : G+0x35BB50 + (id - 3200) x 0x20, niveau u8, EXP u32 +4 ; lu par
 personnage : 0x140313110, -1 = aucun. Deux personnes sans groupe passaient pour le même groupe et le jeu lisait le numéro -1 :
 **plantage du 30/12 à 0x140241368**. Ensuite 0x14032AE50 recopie l'équipe dans le groupe du premier : `SwapHook` rend au groupe
 ses membres.
-Marques du mod dans la sauvegarde : emplacements du personnage 47 (inutilisé), case 8 = quartz donnés, case 6 = quartz améliorés, case 7 = second
+Marques du mod dans la sauvegarde : emplacements du personnage 47 (inutilisé), case 8 = quartz donnés, case 5 = quartz de soin et accessoires, case 6 = quartz améliorés, case 7 = second
 quartz maître et CP donnés, un bit par ennemi à partir de 28.
 Sauvegarde : statistiques en 0x49C, équipement en 0x349C, niveaux des quartz maîtres en 0x66E88.
 

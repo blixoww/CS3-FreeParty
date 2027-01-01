@@ -76,15 +76,15 @@ déjà dans le groupe A.
 | 40 | Osborne | Brasier d'obsidienne, Lame d'Atropos, Massacre maléfique, Souveraineté du conquérant, Hurlement démoniaque | Rugissement du lion noir | Fer et sang (8 tours, 5 points) |
 | 41 | Randy | Tempête mortelle, Bourrasque écarlate, Cri de guerre | Berserker | Fier guerrier (6 tours, 3 points) |
 | 42 | Toval | Double impact, Coup étourdissant, Rupture sphérique, Secours du bracelier | Tempête rebelle | Arts en spirale (4 tours, 5 points) |
-| 43 | Vita | Danse des lames, Prison de glace, Invocation de Grianos, Voile d'azur | Aria des Abysses | Plumes d'azur (8 tours, 5 points) |
+| 43 | Vita | Danse des lames, Prison de glace, Invocation de Grianos, Voile d'azur | Aria des Abysses | Plumes d'azur (6 tours, 4 points) |
 
 Le nom anglais est entre parenthèses quand il n'est pas le même. Les « Quartz de… » s'appellent « Joyau de… » dans les menus français du jeu.
 
 | Personnage | Quartz maître | Secondaire | Quartz |
 |---|---|---|---|
-| Toval | Emblème (Emblem) | Virgo | Mental 3 (Mind 3), PE 3 (EP 3), Invocation 3 (Cast 3), Diminution PE 3 (EP Cut 3), Cloche tempête (Storm Bell), Ixion Volt SR, Miroir croissant R (Crescent Mirror R) |
-| Vita | Magius | Pandora | Mental 3 (Mind 3), Quartz de Hyôshô (Hyoushou Gem), Quartz de Diabolos (Diabolos Gem), Quartz des cieux (Deus Gem), Esquive 3 (Evade 3), Cloche astrale (Astral Bell), Miroir lune SR (Crescent Mirror SR) |
-| Randy | Regulus | Brigid | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Quartz de Skanda (Skanda Gem), PV 3 (HP 3), Brûlure III (Burn III), Quartz de Rakan (Rakan Gem), Domination |
+| Toval | Emblème (Emblem) | Virgo | Mental 3 (Mind 3), PE 3 (EP 3), Invocation 3 (Cast 3), Diminution PE 3 (EP Cut 3), Cloche tempête (Storm Bell), Ixion Volt SR, Athélas SR (Athelas SR) |
+| Vita | Magius | Pandora | Mental 3 (Mind 3), Quartz de Hyôshô (Hyoushou Gem), Quartz de Diabolos (Diabolos Gem), Quartz des cieux (Deus Gem), Esquive 3 (Evade 3), Cloche astrale (Astral Bell), Souffle sacré SR (Holy Breath SR) |
+| Randy | Regulus | Brigid | Attaque 3 (Attack 3), Coup fatal 3 (Strike 3), Quartz de Skanda (Skanda Gem), Larmal SR (Tearal SR), Brûlure III (Burn III), Quartz de Rakan (Rakan Gem), Domination |
 | Osborne | Sophia (se relève d'un K.O.) | Gungnir | Quartz de Mars (Mars Gem), Quartz d'Odin (Odin Gem), Quartz septuple (Sevenfold Gem), Quartz de Zeus (Zeus Gem), Quartz de Skanda (Skanda Gem), Tourbillon solaire (Solar Gyre), Domination |
 
 | Personnage | Arme | Protection | Bottes | Tenue ajoutée |

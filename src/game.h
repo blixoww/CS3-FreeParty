@@ -125,6 +125,10 @@ void LearnCrafts(uint16_t id);
 // Those the player changed stay.
 void ImproveQuartz(uint16_t id);
 
+// The healing quartz and the two accessories of an enemy set up before the sheets had them. Once per enemy and per
+// save; an accessory only goes to an empty place, a quartz only replaces the one the sheet had.
+void GiveHealing(uint16_t id);
+
 // The second master quartz of an enemy left without one by an earlier version, and full CP. Once per enemy
 // and per save: one taken off stays off.
 void CompleteSecondQuartz(uint16_t id);

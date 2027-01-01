@@ -384,6 +384,7 @@ void CompleteEnemies() {
       game::OpenQuartzSlots(id);
       game::FillEmptyOrbment(id);
       game::ImproveQuartz(id);
+      game::GiveHealing(id);
       game::CompleteSecondQuartz(id);
       game::LearnCrafts(id);
       game::LearnBraveOrder(id);

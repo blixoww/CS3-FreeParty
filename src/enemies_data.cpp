@@ -6562,10 +6562,10 @@ const Craft kVitaCs4Crafts[] = {
       "[ Magique (#11C#240I4S+#0C#11C#242ID#0C#11C#244INon#0C) - #11CTous#0C ]\n  Le chant de la diva entra\303\256ne tous les ennemis dans l'ab\303\256me."},
      0x1F, 100.0f, 100, {{2, 320, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, 100, 40, 0, 255},
 };
-const Order kVitaCs4Order = {4280, 3080, 5, 8, 100, {"Azure Feathers", "Plumes d'azur"},
-    {"[ Attack (#11C8 turns#0C/#11CDamage+100%#0C) ]\n  The Azure Abyss spreads her wings.",
-     "[ Attaque (#11C8 tours#0C/#11CD\303\251g\303\242ts+100%#0C) ]\n  L'Abysse azur d\303\251ploie ses ailes."},
-    {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}}};
+const Order kVitaCs4Order = {4280, 2130, 4, 6, 40, {"Azure Feathers", "Plumes d'azur"},
+    {"[ Defense (#11C6 turns#0C/#11C60% damage reduction#0C) - #11CRestores 30% HP#0C ]\n  The Azure Abyss spreads her wings over her allies.",
+     "[ D\303\251fense (#11C6 tours#0C/#11CD\303\251g\303\242ts re\303\247us -60%#0C) - #11CRend 30% PV#0C ]\n  L'Abysse azur \303\251tend ses ailes sur ses alli\303\251s."},
+    {{103, 30, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}}};
 
 // Randy: 63 functions, 12 clips lent by C_CHR042_EV (1), C_CHR017_DF1 (7), C_CHRX01_EV (2), C_CHR017_HS1 (2)
 const uint8_t kRandyCs4Code[] = {
