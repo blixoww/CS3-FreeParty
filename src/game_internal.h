@@ -19,6 +19,9 @@ constexpr uint32_t kOffParty = 0x34E220;    // DynArray of u16
 constexpr uint32_t kOffReserve = 0x34E230;  // DynArray of u16: members not fighting
 constexpr uint32_t kOffTeams = 0x34E2E8;    // DynArray of u16 for each team, when the story splits the party
 constexpr uint32_t kTeamCount = 6;
+constexpr uint32_t kOffLinks = 0x34E210;    // object of the combat links
+constexpr uint32_t kLinkPartner = 0x6316;   // in it, per character: u16 id they are linked to, 0xFFFF = nobody
+constexpr uint32_t kModeMenu = 0x10;        // bit of kOffMode
 constexpr uint32_t kOffInventory = 0x356628;
 constexpr uint32_t kOffBag = 0x356630;     // { u32 count, -, item*[] }: 0x20 bytes each, id and number first (u16)
 constexpr uint32_t kOffOrders = 0x356660;  // same, brave orders learned: 0x10 bytes each, order and character first (u16)
@@ -35,9 +38,11 @@ constexpr uint16_t kMarksChar = 47, kMarksSlot = 8, kFirstMarked = 28;
 constexpr uint16_t kBetterMarksSlot = 6;  // same marks for the better quartz of the later sheets
 constexpr uint16_t kSecondMarksSlot = 7;  // same marks for the second master quartz and the first full CP
 constexpr uint16_t kHealingMarksSlot = 5;  // same marks for the healing quartz and the accessories
+constexpr uint16_t kStoryMarkSlots = 5;  // its first ones hold the story's party (rules::StoryMark)
 constexpr uint32_t kOffChatter = 0x374180;     // table of the lines said in passing (t_active)
 constexpr uint32_t kOrbStride = 0x12;
 constexpr uint32_t kOffFlags = 0x35C4F8;    // per character u32
+constexpr uint32_t kFlagAvailable = 0x3;        // one of these two bits for everybody the story's party is made of
 constexpr uint32_t kFlagJoined = 0x20000000;    // the story made them join at least once
 constexpr uint32_t kFlagFollower = 0x01000000;  // in the party but only follows (not controllable)
 

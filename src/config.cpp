@@ -106,12 +106,21 @@ void ConfigSaveGameParty(const game::Party& party, const game::Party& reserve) {
 
 void ConfigSaveRecent(const game::Party& recent) { Write(L"State", L"Recent", IdsToString(recent)); }
 
+void ConfigSaveLinks(const rules::Links& links) {
+  game::Party ids;
+  for (const auto& l : links) ids.insert(ids.end(), {l.first, l.second});
+  Write(L"State", L"Links", IdsToString(ids));
+}
+
 Config ConfigLoad() {
   Config c;
   c.enabled = Read(L"General", L"Enabled", L"1") != L"0";
   c.lastGameParty = IdsFromString(Read(L"State", L"GameParty"));
   c.lastGameReserve = IdsFromString(Read(L"State", L"GameReserve"));
   c.recent = IdsFromString(Read(L"State", L"Recent"), rules::kMaxCharId);
+  const game::Party linked = IdsFromString(Read(L"State", L"Links"), 2 * rules::kMaxLinks);
+  for (size_t i = 0; i + 1 < linked.size(); i += 2)
+    if (linked[i] < linked[i + 1] && linked[i + 1] < rules::kMaxCharId) c.links.push_back({linked[i], linked[i + 1]});
   c.menuEveryone = Read(L"General", L"MenuEveryone", L"1") != L"0";
   c.hotkey = ParseHotkey(Read(L"General", L"Hotkey", L"F8"));
   c.priorityMine = _wcsicmp(Read(L"General", L"Priority", L"Game").c_str(), L"Mine") == 0;

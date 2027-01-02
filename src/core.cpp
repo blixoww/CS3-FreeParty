@@ -47,6 +47,7 @@ bool g_unicodeWnd = false;
 game::Party g_lastSeen;     // party seen at the previous tick
 game::Party g_lastWritten;  // party the mod wrote last
 game::Party g_gameReserve;  // reserve that came with the story's party
+bool g_storyKnown = false;  // that party is the one of the save being played, not one remembered from another
 
 // Time `at` (GetTickCount) reached, wrap-around safe.
 bool Due(DWORD at) { return static_cast<LONG>(GetTickCount() - at) >= 0; }
@@ -87,6 +88,7 @@ void ReleaseUnneeded() {
   game::Party keep = game::ReadParty();
   for (auto id : g_snap.gameParty) keep.push_back(id);
   for (auto id : g_cfg.team) keep.push_back(id);
+  for (auto id : game::StoryCast(g_cfg.team)) keep.push_back(id);
   hook::ReleaseActorsExcept(keep);
 }
 
@@ -111,6 +113,7 @@ void WriteMine() {
   if (recent != g_cfg.recent) ConfigSaveRecent(g_cfg.recent = recent);
   game::ClearFollowers(team);
   game::WriteParty(team, rules::ReserveOf(team), false);
+  if (g_storyKnown) game::WriteStory(g_snap.gameParty, g_gameReserve, team);
   g_lastWritten = game::ReadParty();
   g_lastSeen = g_lastWritten;
   g_snap.mineActive = true;
@@ -135,6 +138,7 @@ bool WriteGame() {
 void RememberGameParty(const game::Party& party, const game::Party& reserve) {
   g_snap.gameParty = party;
   g_gameReserve = reserve;
+  g_storyKnown = true;
   g_cfg.lastGameParty = party;
   g_cfg.lastGameReserve = reserve;
   ConfigSaveGameParty(party, reserve);
@@ -154,15 +158,50 @@ void UpdatePreload() {
       if (c.group != kGroupEnemy) preload.push_back(c.id);  // they come with the formation only (30 at most)
   for (auto id : g_snap.gameParty) preload.push_back(id);
   for (auto id : g_cfg.team) preload.push_back(id);
-  hook::SetPreload(Usable(preload), Usable(g_snap.gameParty), g_snap.mineActive ? g_lastWritten : game::Party());
+  hook::SetPreload(Usable(preload), Usable(g_snap.gameParty), g_snap.mineActive ? g_lastWritten : game::Party(), g_cfg.team);
 }
 
 bool g_byStory = false;  // the pending Apply comes from the priority setting, not from a click
+
+// `cur` is a formation of the player's: the current one, the one the save says, or with people the story never has.
+bool WrittenByTheMod(const game::Party& cur) {
+  game::Party story, reserve;
+  uint16_t formation = 0;
+  return (!g_cfg.team.empty() && rules::SameSet(cur, BuildTeam())) ||
+         std::any_of(cur.begin(), cur.end(), [](uint16_t id) { return id >= rules::kStoryIds; }) ||
+         (game::ReadStory(&story, &reserve, &formation) && formation == rules::FormationKey(cur));
+}
+
+// The story's party is the one of the save being played. Only one used to be remembered, for all of them: an earlier
+// save was played with the party of a later moment, and its next scene waited forever for those who were not loaded.
+void FollowSave() {
+  if (!g_snap.inGame) return;
+  game::Party story, reserve;
+  uint16_t formation = 0;
+  const bool kept = game::ReadStory(&story, &reserve, &formation);
+  if (!g_snap.mineActive) {
+    if (kept) game::WriteStory({}, {}, {});
+  } else if (kept) {
+    if (rules::SameSet(story, g_snap.gameParty)) {
+      g_storyKnown = true;
+    } else {
+      RememberGameParty(story, reserve);
+      Log("story's party of this save: %ls", IdsToString(story).c_str());
+    }
+  } else {
+    static game::Party s_said;
+    g_storyKnown = false;
+    const game::Party cast = game::StoryCast(g_cfg.team);
+    if (cast != s_said) Log("save without the story's party: kept loaded: %ls", IdsToString(cast).c_str());
+    s_said = cast;
+  }
+}
 
 // The party in memory changed since the last tick: formation menu, loaded save, or the story.
 // Returns true if it changed.
 bool FollowPartyChanges(const game::Party& cur) {
   if (cur == g_lastSeen) return false;
+  const bool inPlace = g_snap.mineActive && cur == g_lastWritten;  // not after the title screen, whatever was written before it
   if (!g_lastWritten.empty() && cur != g_lastWritten && g_snap.mineActive && rules::SameSet(cur, g_lastWritten)) {
     // Same members, new order: the player used the formation menu. Keep that order for
     // the player's own picks.
@@ -173,14 +212,13 @@ bool FollowPartyChanges(const game::Party& cur) {
     g_cfg.team = picks;
     ConfigSaveGeneral(g_cfg);
     Log("formation reordered in game: %ls", TeamToString(cur).c_str());
-  } else if (cur != g_lastWritten && g_snap.inGame && !g_cfg.team.empty() && rules::SameSet(cur, BuildTeam()) &&
-             rules::Consistent(cur, game::ReadReserve())) {
-    // A save made with the player's formation was loaded: it is still "mine", and the
-    // story party remembered earlier must not be overwritten by it.
+  } else if (!inPlace && g_snap.inGame && rules::Consistent(cur, game::ReadReserve()) && WrittenByTheMod(cur)) {
+    // A save made with the player's formation was loaded: it is still "mine", and is not the
+    // story's party (FollowSave finds that one).
     g_lastWritten = cur;
     g_snap.mineActive = true;
     Log("loaded party is the player's formation: %ls", TeamToString(cur).c_str());
-  } else if (cur != g_lastWritten) {
+  } else if (!inPlace) {
     // The game (script, loaded save, title screen...) set a new party.
     g_snap.mineActive = false;
     game::ForgetFollowers();  // the story (or another save) decides again
@@ -404,6 +442,37 @@ game::Party AwayCharacters() {
   return out;
 }
 
+// The game keeps the combat links from one battle to the next, but cuts those of whoever leaves the party, which
+// happens each time the story takes its own back. They are remembered, and put back when both fight again.
+void FollowLinks() {
+  static game::Party s_fighting;
+  static rules::Links s_links;
+  static DWORD s_chosenUntil = 0;  // the player can change them in battle and in the menu; a battle gives them back a little later
+  static bool s_chosen = false;
+  if (!g_snap.inGame) return;
+  if (game::InBattle() || game::MenuOpen()) {
+    s_chosen = true;
+    s_chosenUntil = GetTickCount() + 3000;
+    return;
+  }
+  const game::Party fighting = game::ReadFighting();
+  if (fighting.size() < 2) return;
+  if (s_chosen && Due(s_chosenUntil)) s_chosen = false;
+  const bool same = rules::SameSet(fighting, s_fighting);
+  rules::Links now = game::ReadLinks(fighting);
+  if (same && now == s_links) return;
+  // A link gone during a scene, or along with a change of party, was cut by the story.
+  rules::Links known = rules::Remember(g_cfg.links, now, fighting, same && s_chosen && game::EventKind() == 0xFFFF);
+  for (const auto& l : rules::MissingLinks(known, now, fighting))
+    Log("combat link of %ls and %ls %s", CharName(l.first).c_str(), CharName(l.second).c_str(),
+        game::SetLink(l.first, l.second) ? "put back" : "refused by the game");
+  now = game::ReadLinks(fighting);
+  known = rules::Remember(known, now, fighting, false);
+  if (known != g_cfg.links) ConfigSaveLinks(g_cfg.links = known);
+  s_fighting = fighting;
+  s_links = now;
+}
+
 void Tick() {
   std::lock_guard<std::mutex> lock(g_mu);
   // Another thread is in the actor sync: the party in memory is the temporary, extended one.
@@ -414,8 +483,10 @@ void Tick() {
   const game::Party cur = game::ReadParty();
   g_snap.inGame = !cur.empty();
   bool changed = FollowPartyChanges(cur);
+  FollowSave();
   changed |= KeepPartyConsistent();
   changed |= RunPendingRequest();
+  FollowLinks();
 
   if (g_snap.inGame && g_enemyTables && !game::InBattle()) CompleteEnemies();
   menu::SetAway(g_snap.inGame && g_cfg.menuEveryone ? AwayCharacters() : game::Party());
@@ -430,7 +501,7 @@ void Tick() {
   Heartbeat();
   FollowScenes();
   if (g_snap.inGame && g_savedLeader == 0xFFFF) {
-    hook::PutAwayStrays(game::ReadParty(), g_snap.gameParty);
+    hook::PutAwayStrays(game::ReadParty(), rules::MostRecent(g_snap.gameParty, game::StoryCast(g_cfg.team)));
     hook::KeepPeople();
   }
   FollowObjects();

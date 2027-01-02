@@ -24,6 +24,7 @@ struct Config {
   // Last party/reserve chosen by the story, kept across crashes for the "Réparer" button.
   game::Party lastGameParty, lastGameReserve;
   bool menuEveryone = true;  // the sub-menus also show those who came once and are not in the party
+  rules::Links links;        // combat links the player set, the latest first
   game::Party recent;        // last ones the player had in a formation, first in that menu
 };
 
@@ -32,6 +33,7 @@ Config ConfigLoad();
 void ConfigSaveGeneral(const Config& c);  // hotkey, priority, team
 void ConfigSaveGameParty(const game::Party& party, const game::Party& reserve);
 void ConfigSaveRecent(const game::Party& recent);
+void ConfigSaveLinks(const rules::Links& links);
 void ConfigSavePreset(const std::wstring& name, const game::Party& team);
 void ConfigDeletePreset(const std::wstring& name);
 

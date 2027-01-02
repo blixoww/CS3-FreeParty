@@ -31,6 +31,20 @@ Party ReadReserve();
 // (fromGame) is put back as-is.
 void WriteParty(const Party& party, const Party& reserve, bool fromGame);
 
+// The story's party in the save, while the player's formation is in its place. An empty party erases it.
+bool ReadStory(Party* party, Party* reserve, uint16_t* formation);
+void WriteStory(const Party& party, const Party& reserve, const Party& formation);
+// Who the story may put in its next scene although the party in memory goes without them: a scene waits forever for
+// somebody who is not loaded. Nobody when the party is the story's own. Saves made before the mod kept the story's
+// party in them: everybody it has available. `team`: the player's current selection.
+Party StoryCast(const Party& team);
+
+// Combat links. Those who fight: the first 4 members not in reserve, nobody while the story splits the party.
+Party ReadFighting();
+rules::Links ReadLinks(const Party& fighting);  // between two of them
+bool SetLink(uint16_t a, uint16_t b);           // false if the game refuses (the story broke their link)
+bool MenuOpen();
+
 // "Only follows" flag of the first members: a guest the story left as a follower could not be
 // played. Cleared for `party`; RestoreFollowers puts the story's flags back.
 void ClearFollowers(const Party& party);

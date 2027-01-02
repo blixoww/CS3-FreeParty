@@ -2,7 +2,9 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <tuple>
 
 #include "game_internal.h"
 #include "log.h"
@@ -102,6 +104,78 @@ void WriteParty(const Party& party, const Party& reserve, bool fromGame) {
   WriteArray(kOffParty, g_partyBuf, p);
   WriteArray(kOffReserve, g_reserveBuf, r);
 }
+
+namespace {
+uint16_t* StoryMarkSlots() { return reinterpret_cast<uint16_t*>(Obj() + kOffSlotLevels + kMarksChar * kOrbStride); }
+}  // namespace
+
+bool ReadStory(Party* party, Party* reserve, uint16_t* formation) {
+  if (!Ready()) return false;
+  rules::StoryMark mark;
+  static_assert(std::tuple_size<rules::StoryMark>::value == kStoryMarkSlots && kStoryMarkSlots <= kHealingMarksSlot, "room in the save");
+  std::copy_n(StoryMarkSlots(), mark.size(), mark.begin());
+  return rules::UnpackStory(mark, party, reserve, formation);
+}
+
+void WriteStory(const Party& party, const Party& reserve, const Party& formation) {
+  if (!Ready()) return;
+  const rules::StoryMark mark = rules::PackStory(party, reserve, formation);
+  std::copy(mark.begin(), mark.end(), StoryMarkSlots());
+}
+
+Party StoryCast(const Party& team) {
+  const Party now = ReadParty();
+  Party story, reserve, available;
+  uint16_t formation = 0;
+  if (now.empty()) return {};
+  if (ReadStory(&story, &reserve, &formation)) return story;
+  for (uint16_t id = 0; id < rules::kStoryIds; ++id)
+    if (*Flags(id) & kFlagAvailable) available.push_back(id);
+  const bool byTheStory = std::all_of(now.begin(), now.end(), [&](uint16_t id) {
+    return std::find(available.begin(), available.end(), id) != available.end();
+  });
+  return byTheStory && !rules::SameSet(now, rules::Sanitize(team)) ? Party{} : available;
+}
+
+Party ReadFighting() {
+  if (!Ready()) return {};
+  for (uint32_t t = 0; t < kTeamCount; ++t)
+    if (Array(kOffTeams + t * sizeof(DynArrayU16))->count) return {};
+  const Party reserve = ReadReserve();
+  Party out;
+  for (uint16_t id : ReadParty())
+    if (id < kMaxCharId && out.size() < 4 && std::find(reserve.begin(), reserve.end(), id) == reserve.end()) out.push_back(id);
+  return out;
+}
+
+namespace {
+uint8_t* LinkObject() {
+  auto* links = Ready() ? *reinterpret_cast<uint8_t**>(Obj() + kOffLinks) : nullptr;
+  return Readable(links, kLinkPartner + 2 * kMaxCharId) ? links : nullptr;
+}
+}  // namespace
+
+rules::Links ReadLinks(const Party& fighting) {
+  rules::Links out;
+  const uint8_t* links = LinkObject();
+  if (!links) return out;
+  const auto* partner = reinterpret_cast<const uint16_t*>(links + kLinkPartner);
+  for (uint16_t id : fighting)
+    if (id < partner[id] && partner[id] < kMaxCharId && partner[partner[id]] == id &&
+        std::find(fighting.begin(), fighting.end(), partner[id]) != fighting.end())
+      out.push_back({id, partner[id]});
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+bool SetLink(uint16_t a, uint16_t b) {
+  uint8_t* links = LinkObject();
+  if (!links) return false;
+  reinterpret_cast<uint32_t (*)(void*, uint16_t, uint16_t, uint8_t, uint8_t, uint8_t)>(addr::kSetLink)(links, a, b, 0, 0xFF, 0);
+  return reinterpret_cast<const uint16_t*>(links + kLinkPartner)[a] == b;
+}
+
+bool MenuOpen() { return Ready() && (*reinterpret_cast<uint32_t*>(Obj() + kOffMode) & kModeMenu); }
 
 void ClearFollowers(const Party& party) {
   if (!Ready()) return;

@@ -174,7 +174,7 @@ ENEMIES = [
    C(2453, "AniBtlCraft00", "Flames of Judgment", "Flammes du Jugement", 0x0D, 100, 6, [M(150), (BURN, 100, 3, 0)], 50, "Calls down a blazing sphere.", "Fait tomber une sphère ardente.", 150, 10),
    C(2151, "AniBtlCraft01", "Hellhounds", "Chiens de l'enfer", 0x14, 100, 3, [M(150), (BURN, 50, 3, 0), (KO, 20, 0, 0)], 40, "Unleashes a pack of flaming hounds.", "Lâche une meute de chiens de flammes.", 100, 20),
    C(2902, "AniBtlTensionMax", "Overheat", "Surchauffe", 0x0B, 0, 1, [up(ATS), up(SPD), (CP_REGEN, 20, 3, 0)], 40, "Starts to take the fight seriously.", "Commence à prendre le combat au sérieux."),
-   C(3020, "AniBtlSCraft00", "Incandescent Hellfire", "Feux incandescents", 0x1F, 100, 100, [M(300), (BURN, 100, 3, 0)], 100, "Burns the whole battlefield to ashes.", "Réduit tout le champ de bataille en cendres.", 0, 0, 40, True)]),
+   C(3020, "AniBtlSCraft00", "Incandescent Hellfire", "Feux incandescents", 0x1F, 100, 100, [M(380), (BURN, 100, 3, 0)], 100, "Burns the whole battlefield to ashes.", "Réduit tout le champ de bataille en cendres.", 0, 0, 40, True)]),
  E(35, "Arianrhod", "chr033", gid=108, donor=16, stats=16, field=8, anims=("chr021", "chr011"), height=1.08, own_init=True,
    effects=[fx(130, "atk033_0"), fx(131, "atk033_1")], battle_effects=[fx(130, "atk033_0"), fx(131, "atk033_1"), CHARGE],
    hit=Hit(230, 333, eff(131, 12), start=68.3, speed=1.0),

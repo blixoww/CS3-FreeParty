@@ -3097,9 +3097,9 @@ const Craft kMcBurnCrafts[] = {
      0x0B, 0.0f, 1, {{67, 999993, 3}, {69, 999993, 3}, {115, 20, 3}, {0, 0, 0}}, 40, 10, 65535, 255},
     {3820, 3020, 10, "AniBtlSCraft00",
      {"Incandescent Hellfire", "Feux incandescents"},
-     {"[ Magical (#11C#240I4S#0C#11C#242ID#0C#11C#244INo#0C) - #11CAll#0C - #11CBurn#0C ]\n  Burns the whole battlefield to ashes.",
-      "[ Magique (#11C#240I4S#0C#11C#242ID#0C#11C#244INon#0C) - #11CTous#0C - #11CBr\303\273lure#0C ]\n  R\303\251duit tout le champ de bataille en cendres."},
-     0x1F, 100.0f, 100, {{2, 300, 0}, {15, 100, 3}, {0, 0, 0}, {0, 0, 0}}, 100, 40, 0, 255},
+     {"[ Magical (#11C#240ISS+#0C#11C#242ID#0C#11C#244INo#0C) - #11CAll#0C - #11CBurn#0C ]\n  Burns the whole battlefield to ashes.",
+      "[ Magique (#11C#240ISS+#0C#11C#242ID#0C#11C#244INon#0C) - #11CTous#0C - #11CBr\303\273lure#0C ]\n  R\303\251duit tout le champ de bataille en cendres."},
+     0x1F, 100.0f, 100, {{2, 380, 0}, {15, 100, 3}, {0, 0, 0}, {0, 0, 0}}, 100, 40, 0, 255},
 };
 const Order kMcBurnOrder = {3830, 3080, 5, 8, 100, {"Almighty Conflagration", "Seigneur des Flammes"},
     {"[ Attack (#11C8 turns#0C/#11CDamage+100%#0C) - #11CCP+50#0C - #11CRestores 50% EP#0C - #11CSTR/ATS\342\206\221(L) (2 turns)#0C ]\n  Everything burns.",

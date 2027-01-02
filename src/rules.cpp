@@ -113,4 +113,77 @@ Party MostRecent(const Party& ids, const Party& recent) {
   return out;
 }
 
+uint16_t FormationKey(Party formation) {
+  std::sort(formation.begin(), formation.end());
+  uint32_t h = 2166136261u;
+  for (uint16_t id : formation) h = (h ^ id) * 16777619u;
+  return static_cast<uint16_t>(h ^ (h >> 16));
+}
+
+// 28 bits: who is in it; 4 + 3 times 5 bits: the first ones and the reserve, 31 = nobody; 16: the formation; 1: always set.
+StoryMark PackStory(const Party& party, const Party& reserve, const Party& formation) {
+  uint64_t low = 0, high = 0;
+  if (party.empty()) return {};
+  for (uint16_t id : party) {
+    if (id >= kStoryIds) return {};
+    low |= 1ull << id;
+  }
+  for (size_t i = 0; i < 7; ++i) {
+    const Party& from = i < 4 ? party : reserve;
+    const size_t at = i < 4 ? i : i - 4;
+    const uint64_t id = at < from.size() && from[at] < kStoryIds ? from[at] : 31;
+    low |= id << (28 + 5 * i);
+  }
+  high = 1 | static_cast<uint64_t>(FormationKey(formation)) << 1;
+  low |= high << 63;
+  high >>= 1;
+  return {static_cast<uint16_t>(low), static_cast<uint16_t>(low >> 16), static_cast<uint16_t>(low >> 32),
+          static_cast<uint16_t>(low >> 48), static_cast<uint16_t>(high)};
+}
+
+bool UnpackStory(const StoryMark& mark, Party* party, Party* reserve, uint16_t* formation) {
+  const uint64_t low = mark[0] | static_cast<uint64_t>(mark[1]) << 16 | static_cast<uint64_t>(mark[2]) << 32 | static_cast<uint64_t>(mark[3]) << 48;
+  Party first, kept;
+  if (!(low >> 63)) return false;
+  for (size_t i = 0; i < 7; ++i) {
+    const uint16_t id = low >> (28 + 5 * i) & 31;
+    if (id == 31) continue;
+    if (id >= kStoryIds || !(low >> id & 1)) return false;  // not something PackStory wrote
+    (i < 4 ? first : kept).push_back(id);
+  }
+  if (first.empty()) return false;
+  Party all = MostRecent(first, kept);
+  if (all.size() != first.size() + kept.size()) return false;
+  Party rest;
+  for (uint16_t id = 0; id < kStoryIds; ++id)
+    if (low >> id & 1) rest.push_back(id);
+  *party = MostRecent(all, rest);
+  *reserve = kept;
+  *formation = mark[4];
+  return true;
+}
+
+Links Remember(const Links& known, const Links& now, const Party& fighting, bool chosen) {
+  const auto fights = [&](uint16_t id) { return std::find(fighting.begin(), fighting.end(), id) != fighting.end(); };
+  Links out = now;
+  for (const auto& l : known)
+    if (std::find(now.begin(), now.end(), l) == now.end() && !(chosen && fights(l.first) && fights(l.second)) && out.size() < kMaxLinks)
+      out.push_back(l);
+  return out;
+}
+
+Links MissingLinks(const Links& known, const Links& now, const Party& fighting) {
+  Party free;
+  for (uint16_t id : fighting)
+    if (std::none_of(now.begin(), now.end(), [&](const auto& l) { return l.first == id || l.second == id; })) free.push_back(id);
+  Links out;
+  for (const auto& l : known) {
+    const auto a = std::find(free.begin(), free.end(), l.first), b = std::find(free.begin(), free.end(), l.second);
+    if (a == free.end() || b == free.end() || a == b) continue;
+    *a = *b = kNone;
+    out.push_back(l);
+  }
+  return out;
+}
+
 }  // namespace rules

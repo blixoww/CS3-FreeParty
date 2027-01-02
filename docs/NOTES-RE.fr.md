@@ -181,6 +181,26 @@ personnage à `acteur + 0x7D8`. `tools/anim.py` relit et réécrit à l'identiqu
   307 critique, 308 esquive, 312 absorption magique, 313 renvoi, 314 coût en PE.
 - Ordres appris : G+0x356660 (0x40 au plus), ajoutés par `kLearnOrder` (0x1403370F0).
 
+### Équipe de l'histoire de chaque sauvegarde
+
+Une scène attend sans fin un personnage qui n'est pas chargé (« Missing character designated » dans `sen3log.txt`). Le .ini ne
+retenait qu'une équipe de l'histoire pour toutes les sauvegardes : en reprendre une plus ancienne, faite avec la formation du
+joueur, bloquait la scène suivante (02/01, `FC_Start_Party`, Laura et Gaius absents). Le mod la range maintenant dans la sauvegarde :
+emplacements du personnage 47, cases 0 à 4 (`rules::StoryMark`), vides quand l'équipe de l'histoire est en place. Pour une sauvegarde
+d'avant, il garde chargés tous ceux qui ont le bit 1 ou 2 de leurs drapeaux (G+0x35C4F8, 0xDCA0 dans le fichier) : l'équipe de
+l'histoire en fait toujours partie (49 sauvegardes sur 49). La sauvegarde est lue après le début de la carte, d'où la
+question posée dans `SyncHook` (`StoryCast`).
+
+### Liens de combat
+
+- Objet `[G+0x34E210]` : partenaire u16 par personnage en +0x6316, couleur en +0x63D6, lien interdit par l'histoire en
+  +0x5A14 (48 × 48). Lier : `kSetLink` (0x1404243D0) ; délier : 0x1404235A0.
+- Le combat rend les siens en finissant (0x1401B03F0) et la sauvegarde les garde (0x6C1C) : ils restent d'un combat à l'autre.
+- Mais 0x1404214A0, appelé à chaque lien posé et par des scripts, coupe ceux de quiconque n'est pas dans l'équipe du moment, et
+  l'équipe écrite par le mod n'en a aucun. Le mod les retient (`Links` dans le .ini) et les remet quand les deux
+  combattent de nouveau ensemble (`FollowLinks`).
+- Contre après une esquive (0x140158660) : il suffit d'une fonction `AniBtlCounter` dans le script et de la portée de l'arme.
+
 ### Menu du camp
 
 - Listes : 0x140226BD0 (liste, qui) ; qui = 1 actifs, 2 réserve, 4 autres de l'équipe, 8 drapeau `0x1`, 0x10 drapeau

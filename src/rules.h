@@ -1,7 +1,9 @@
 #pragma once
 // The mod's decisions that do not touch the game: which party is valid. Pure functions, checked by tests/tests.cpp at every build.
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace rules {
@@ -57,6 +59,26 @@ std::vector<uint16_t> SecondQuartzOrder(uint16_t sheet);
 
 // `ids` put in front of `recent`, nobody twice.
 Party MostRecent(const Party& ids, const Party& recent);
+
+// The story's party, kept in the save while the player's formation has taken its place: each save has its own.
+// All zero = nothing kept, or a party it has no room for (the story only has people under kStoryIds).
+constexpr uint16_t kStoryIds = 28;
+using StoryMark = std::array<uint16_t, 5>;
+StoryMark PackStory(const Party& party, const Party& reserve, const Party& formation);
+// False if there is none. `formation`: key of the formation that took its place. The order is kept for the first 4
+// and for 3 in reserve, the others come after them by id.
+bool UnpackStory(const StoryMark& mark, Party* party, Party* reserve, uint16_t* formation);
+uint16_t FormationKey(Party formation);  // same one in any order
+
+// Combat links, the smaller id first in each pair. The game cuts those of whoever leaves the party: the mod remembers
+// them, the latest first, and puts them back when both fight together again.
+using Links = std::vector<std::pair<uint16_t, uint16_t>>;
+constexpr size_t kMaxLinks = 24;
+// `known` once the links `now` have been seen. `chosen`: the player may have just changed them, so the other links
+// known between two people of `fighting` are forgotten.
+Links Remember(const Links& known, const Links& now, const Party& fighting, bool chosen);
+// Links of `known` to put back: both are in `fighting` and neither has a link in `now`.
+Links MissingLinks(const Links& known, const Links& now, const Party& fighting);
 
 // Map event started by the script instruction 0x20: should the story's leader play it? Counted over
 // all the game's scripts: kind 0 is the scenes (EV_, QS_, SB_ functions), 10 and 11 the dialogues; 1 to

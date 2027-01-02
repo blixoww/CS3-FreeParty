@@ -26,6 +26,8 @@ constexpr uintptr_t kPlacePerson = 0x1402BDBD0;       // people table, u16 id, u
 constexpr uintptr_t kPeopleDone = 0x1402CCE80;        // people table: everybody has been placed (hooked)
 constexpr uintptr_t kPlacePeople = 0x1402CD480;       // Field: runs the map's "Reinit", which places its people again
 
+constexpr uintptr_t kSetLink = 0x1404243D0;           // links, u16 id, u16 id, u8 report, u8 color (0xFF = a free one), u8 0
+
 // --- characters: level, stats --------------------------------------------------------------
 constexpr uintptr_t kSetLevel = 0x140329790;     // G, id, level, heal: raises only, sets the EXP
 constexpr uintptr_t kUpdateStats = 0x1402FE8E0;  // G, id: stats from level + equipment
@@ -88,6 +90,7 @@ inline constexpr Signature kCode[] = {
     {kPlacePerson, "\x48\x8B\xC4\x55\x56\x57\x41\x54\x41\x55\x41\x56\x41\x57", 14},
     {kPeopleDone, "\x33\xC0\xC6\x41\x01\x00\x48\x89\x41\x02\x48\x89\x41\x0A", 14},
     {kPlacePeople, "\x41\xB9\xFF\xFF\x00\x00\x48\x8D\x15\xBF\x79\x54\x00\x48\x81\xC1\x00\xCF\x03\x00\x41\xB0\x01\xE9", 24},
+    {kSetLink, "\x40\x53\x55\x56\x57\x41\x54\x41\x56\x41\x57\x48\x81\xEC\x50\x04", 16},
     {kSetLevel, "\x66\x83\xFA\x30\x0F\x83\xE7\x00\x00\x00\x48\x89\x6C\x24\x18", 15},
     {kUpdateStats, "\x66\x83\xFA\x30\x0F\x83\x90\x01\x00\x00\x4C\x8B\xDC\x55", 14},
     {kHasSecondMode, "\x48\x83\xEC\x28\x66\x83\xFA\x30\x73\x4A\x66\x83\x3D", 13},

@@ -31,6 +31,7 @@ std::mutex g_preloadMu;   // the game may load maps from another thread
 game::Party g_preload;
 game::Party g_storyParty;
 game::Party g_mine;     // the player's formation, while it is the one in place
+game::Party g_team;     // what the player has selected, in place or not
 std::atomic<int> g_running{0};
 
 uint16_t IdOf(const uint8_t* actor) { return *reinterpret_cast<const uint16_t*>(actor + kActorCharId); }
@@ -76,11 +77,14 @@ uint16_t StandInFor(uint16_t asked) {
 }
 
 void SyncHook(void* field) {
-  game::Party extras;
+  game::Party extras, team;
   {
     std::lock_guard<std::mutex> lock(g_preloadMu);
     extras = g_preload;
+    team = g_team;
   }
+  // Asked here, since a save is read after the start of its map: those of the story first, there is room for 30.
+  extras = rules::MostRecent(game::StoryCast(team), extras);
   // The sync destroys and recreates any model of a listed character that was not made for the
   // party: a character the scene has placed on the map must not be listed because of the mod.
   const auto actors = game::FieldActors();
@@ -106,11 +110,13 @@ TidyFn g_tidy = nullptr;
 // Scenes end with it. It only knows the party's members: somebody of the story kept loaded while the player's
 // formation goes without them stayed where the scene had left them, walking on the spot.
 void TidyHook(void* field) {
-  game::Party story;
+  game::Party story, team;
   {
     std::lock_guard<std::mutex> lock(g_preloadMu);
     story = g_storyParty;
+    team = g_team;
   }
+  story = rules::MostRecent(story, game::StoryCast(team));
   game::Party all = game::ReadParty();
   for (auto id : story)
     if (const uint8_t* a = ActorOf(id); a && a[kActorKind] == 1 && !HasPlace(a) && !Has(all, id)) all.push_back(id);
@@ -362,8 +368,9 @@ bool InstallGameDebugLog() {
                             "game debug log") != nullptr;
 }
 
-void SetPreload(const game::Party& ids, const game::Party& story, const game::Party& mine) {
+void SetPreload(const game::Party& ids, const game::Party& story, const game::Party& mine, const game::Party& team) {
   std::lock_guard<std::mutex> lock(g_preloadMu);
+  g_team = team;
   g_preload = ids;
   g_storyParty = story;
   g_mine = mine;

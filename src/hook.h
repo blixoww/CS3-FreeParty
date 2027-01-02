@@ -22,9 +22,9 @@ bool InstallChatterHook();
 // Diagnostics: the game's internal debug messages (normally sent nowhere) go to the log.
 bool InstallGameDebugLog();
 
-// Characters to keep loaded on every map, those of the story's party, and the player's formation while it is in
-// place (empty otherwise).
-void SetPreload(const game::Party& ids, const game::Party& story, const game::Party& mine);
+// Characters to keep loaded on every map, those of the story's party, the player's formation while it is in
+// place (empty otherwise), and their current selection.
+void SetPreload(const game::Party& ids, const game::Party& story, const game::Party& mine, const game::Party& team);
 
 // The game does not place on the map somebody who is in the party: with Altina in the player's formation, the story's
 // Altina was not there to talk to. With this hook she is, and somebody else has control on that map.

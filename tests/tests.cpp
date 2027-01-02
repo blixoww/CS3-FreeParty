@@ -26,6 +26,34 @@ static void Rules() {
   CHECK(rules::ReserveOf({0, 1, 2, 3}).empty());
   CHECK((rules::ReserveOf({0, 1, 2, 3, 4, 5}) == Party{4, 5}));
   CHECK((rules::MostRecent({5, 6}, {6, 7, 5, 99}) == Party{5, 6, 7}));
+  // The story's party kept in the save.
+  {
+    const Party party = {0, 3, 5, 8, 1, 13, 7, 10, 15, 4, 11, 6, 2}, reserve = {1, 13, 7}, mine = {34, 40, 35, 43, 37, 41, 39};
+    Party p, r;
+    uint16_t key = 0;
+    CHECK(rules::UnpackStory(rules::PackStory(party, reserve, mine), &p, &r, &key));
+    CHECK((p == Party{0, 3, 5, 8, 1, 13, 7, 2, 4, 6, 10, 11, 15}) && r == reserve);
+    CHECK(key == rules::FormationKey({39, 34, 40, 35, 43, 37, 41}) && key != rules::FormationKey({34, 40, 35, 43, 37, 41, 38}));
+    CHECK(rules::UnpackStory(rules::PackStory({0}, {}, {0, 34}), &p, &r, &key) && p == Party{0} && r.empty());
+    CHECK(rules::UnpackStory(rules::PackStory({27, 0, 26}, {}, {1}), &p, &r, &key) && (p == Party{27, 0, 26}));
+    CHECK(!rules::UnpackStory(rules::PackStory({}, {}, mine), &p, &r, &key) && !rules::UnpackStory(rules::PackStory(mine, {}, mine), &p, &r, &key));
+    CHECK(!rules::UnpackStory({}, &p, &r, &key) && !rules::UnpackStory({1, 1, 1, 1, 1}, &p, &r, &key) &&
+          !rules::UnpackStory({0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF}, &p, &r, &key));
+  }
+  // Combat links: remembered, put back when both fight again, forgotten when the player cuts them.
+  {
+    using rules::Links;
+    const Links known = {{0, 10}, {34, 40}, {37, 41}, {34, 37}};
+    CHECK((rules::MissingLinks(known, {}, {34, 37, 40, 41}) == Links{{34, 40}, {37, 41}}));
+    CHECK((rules::MissingLinks(known, {{34, 41}}, {34, 37, 40, 41}).empty()));
+    CHECK((rules::MissingLinks(known, {}, {34, 37, 0}) == Links{{34, 37}}));
+    CHECK((rules::Remember(known, {{34, 41}}, {34, 37, 40, 41}, true) == Links{{34, 41}, {0, 10}}));
+    CHECK((rules::Remember(known, {{0, 11}}, {0, 10, 11, 13}, false) == Links{{0, 11}, {0, 10}, {34, 40}, {37, 41}, {34, 37}}));
+    CHECK((rules::Remember(known, {{0, 10}}, {0, 10}, true) == known));
+    Links many;
+    for (uint16_t i = 0; i < 40; ++i) many = rules::Remember(many, {{i, 47}}, {i, 47}, false);
+    CHECK(many.size() == rules::kMaxLinks && many.front().first == 39);
+  }
   // Sub-menus: never more than 25 faces, whatever the story's party and the number of characters.
   CHECK((rules::MenuExtras({3, 40, 3, 0, 99}, {0, 1}) == Party{3, 40}));
   for (size_t shown = 0; shown < 30; ++shown) {
